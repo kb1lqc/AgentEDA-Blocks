@@ -1,0 +1,117 @@
+# Equations: one source, reused, reviewed
+
+Status: DRAFT 2026-11-28, not implemented. Replaces the earlier `calc-review.md` draft. Spans two repos: the library
+(`AgentEDA-Parts`, pinned here at `ZL_VERSION`) and this one. The "Parts side" section is to move into the library's
+`docs/spec/` first (its rule: spec, then data, then `lib/` with tests).
+
+An equation exists **once**, as a pure function with a record, in the lowest place that owns all its inputs. Every
+analysis calls it; none retypes it. A person reviews each equation once, and the stamp follows it to every use. Agents
+never stamp.
+
+Out of scope here: equation input review (rows and boxes), how worst case is formed (corners, sampling, Monte Carlo),
+design assumptions. The page states this.
+
+## Homes (lowest one that owns all the inputs)
+| Home | Holds | Where | Stamp lives in |
+|---|---|---|---|
+| part | datasheet equations and single-part derived relations (Ohm's law, rated power, `resistance_worst`) | library `components/<Mfr>/<Value>/calc.py` + `[equation.<fn>]` in `component.toml` | the library |
+| topic | equations spanning several parts or a topology (shunt self-heating, divider tolerance, FET turn-on SOA, sense-chain error stack-up; later, board rail budgets) | this repo `equations/<topic>.py` + `equations/<topic>.toml` | this repo |
+| block | an equation unique to one block | `blocks/<Block>/equations.py` + `equations.toml` | this repo |
+
+Promotion: the second block that needs a block equation moves it to a topic (one PR: function and record move; the id
+changes, so it needs re-review once). If an equation needs only one part's arguments, it belongs to the part.
+Id: `<Part>.<fn>` (part), `eq.<topic>.<fn>` (topic), `<Block>.<fn>` (block). Renaming changes the id and stales the stamp.
+A library change reaches a block only through a library release and `ZL_VERSION` bump (accepted cost of a single
+source).
+
+## Function contract
+Pure function: plain floats in SI units (the library's convention: "arguments and return values are plain floats in SI
+units"), temperatures in degC, no globals, no I/O, no module constants except `math`. Datasheet values, design values
+and assumptions arrive as arguments. Names starting `_` are private helpers and need no record. Returns a float or a
+tuple. Iterative equations (fixed point) keep the loop inside, with named constants listed in the record's `constants`.
+Non-trivial numeric literals (anything but small integers and 0.5) are listed on the page as warnings, not failures.
+
+## Record `[equation.<fn>]`
+- `title`; `kind` = `datasheet` | `derived` (not a datasheet equation: physical relation, composition, estimate).
+- `latex`: list, display math, no `$`, one line per derivation step, units on constants (`\,\mathrm{unit}`).
+- `symbols`: `name = { tex, meaning, unit }`. Keys must equal the function's parameter names plus `result` (or
+  `result.<name>` per tuple element). Machine-checked, so the record cannot drift from the signature.
+- `cite`: datasheet page and equation or figure (`datasheet`); `"not a datasheet equation"` (`derived`); `extends =
+  "<id>"` when a derived equation modifies another (then the page shows both with changed terms highlighted).
+- `constants`: optional `name = { value, unit, basis }` for fixed named constants inside the function.
+- `reuse_search`: required on a new record: the terms searched and the ids considered (`"none found"` allowed with the
+  terms). `note`: display only (⚠ when it says "estimate", "assumed", "read as"). `verified`: written only by `stamp`.
+The docstring stays prose for humans and does not restate the record's numbers.
+
+## Hash, stamp, state
+Hash: SHA-256 of `json.dumps(record without verified, sort_keys=True, separators=(",", ":"))`, `\n`, `ast.dump` of
+the dedented function (comments and formatting do not stale it). Callees are not hashed; the page lists `calls` with
+their states. Stamp: `verified = "human:<github-login> <YYYY-MM-DD> equation-review <id> hash <hash[:12]>"`, written by
+`python3 tools/equations.py stamp <id> ...`, run by the person, refused when `CLAUDECODE` is set, when the state is not
+NEW or STALE, or `FIX_FIRST`. CI: a new or changed human stamp names the PR author; component PRs carry no stamps, the
+check is its own review PR (library rule). States: `HUMAN_VERIFIED` · `STALE` · `NEW` · `MACHINE_ONLY` · `FIX_FIRST`.
+This repo's page lists library equations with the library's state and no tick box (stamp them in the library repo).
+
+## Use sites (automated)
+`analysis.py` imports and calls equations. Where it computes a reported or judged number it records the case:
+`case(<id>, args={...}, result=<value>, key="<values.json key>")` (`analysis/_eq.py`; the case is the one that sets the
+reported number, as the report's worst-case row). `case` writes `benches/<Block>/docs/design-analysis/equation-cases.json`,
+byte-checked by `tools/check_reports.py` (rule `REP-CASES`). The page recomputes `<id>(**args)` itself, so the shown
+number is the function's, not the analysis script's claim.
+
+## Machine checks (`tools/equations.py check`, run by `tools/verify.py`, fail closed)
+1. Records parse; every record's function exists with matching signature (symbols = parameters + result); every public
+   function in an equations module has a record; ids unique repo-wide.
+2. Each new record has non-empty `reuse_search`.
+3. Cases: `<id>(**args)` equals `result` and, when `key` is given, `values.json[key]` (1e-9 relative); every id exists.
+4. Coverage: every key in `account.json` (judged results) has at least one case. A judged key with no case is listed as
+   `FIX_FIRST` for the block: it was computed inline, outside any reviewed equation.
+5. Copy detection: no function in `analysis.py` or a block module whose body is AST-identical (names normalised) to a
+   registered equation, in this repo or the pinned library (warning on a near copy is a later option).
+6. Stamps: syntax, id, recomputable hash, author rule in CI.
+Count line: `equations: k of n checked (m FIX_FIRST); library: k of n`. The verdict does not require human stamps (as the library).
+
+## Reuse
+- `python3 tools/equations.py index` writes `docs/EQUATIONS.md` (generated, never hand-edited): id, title, kind, result
+  unit, symbols, state, used-by. This repo's index also lists the pinned library's equations, marked `library`.
+- `python3 tools/equations.py find <terms...>`: searches ids, titles, symbols, meanings, LaTeX and units across this repo
+  and the pinned library; prints the closest records. An author (human or agent) runs it before writing any equation and
+  records the outcome in `reuse_search`.
+- Promotion (above) and copy detection (check 5) catch what search misses.
+
+## Review page (`python3 tools/equations.py page [<Block> ...] --out-dir DIR`)
+One self-contained HTML plus Markdown per block; library equations the block calls are included. Order: NEW and STALE
+first; `datasheet` before `derived`; checked folded; progress count first. Card: title, id, kind, state; rendered
+equation (one line per step) and symbol table; cite, and the `extends` base beside it; `constants` with basis; source
+(line numbers); for `datasheet`, the library `EXAMPLES` (inputs, library result, the datasheet's printed result) where the
+library provides them; `calls` with states; this block's cases (args, recomputed result, judged key, Summary row result,
+limit, margin) and, for each, the same id used in other blocks; tick box (kept in `localStorage`); one copyable
+`stamp` command. The page writes nothing. `FIX_FIRST` shows the failed check and no tick box. A tick means: **this
+equation is right and cites what it says, the code implements it as written (units, signs, terms), the symbols are the
+right quantities.**
+
+## Math rendering
+LaTeX in the record is the source and is hashed. Markdown uses GitHub `$$ ... $$`. HTML uses KaTeX pinned to one
+release at least two weeks old from cdnjs, `throwOnError=false`; if it does not load, the LaTeX source shows as
+readable monospace. Inline bundling (~0.3 MB per page) is the offline option; decide at implementation.
+
+## Parts side (library; to move into its `docs/spec/`)
+`[equation.<fn>]` tables in `component.toml` for every function in `calc.py` that a block or example calls (others
+later); `lib/equations.py` implements the shared schema, hash, state, search, index and page code, imported by both
+repos (their `tools/equations.py` are thin wrappers). The library's review ledger and `tools/stamp.py` gain equation rows
+(`<Value>:eq.<fn>`). `lib.check` verifies signature = symbols. The existing "Not a DS equation" docstrings map to
+`kind = "derived"`.
+
+## Migration and first reuse targets
+Behaviour-preserving: move a block's calculations into functions, then check `values.json` and `design-analysis.md` are
+byte-identical (the gate that makes the refactor safe). First targets, where two blocks hold the same math: shunt
+self-heating (INA229 `rise`/`t_band`, `analysis.py:256-281`; TPS48000 inline THETA fixed point, `:262-284`) as
+`eq.shunt_selfheating.*`, and the resistance-with-reference-temperature wrappers (`rworst`, `erj_r_worst`). Pilot
+order: library records for `WSK2512` first, then INA229 (top-level helpers), then TPS48000 (single nested `analyze()`,
+which must be flattened into functions). No cap on the number of equations; one equation family and one result per
+function.
+
+## Limits (stated on the page)
+A stamp is an accountability record, not proof. A tick covers the equation and its implementation, not datasheet row
+values, min and max boxes, the worst-case method, or assumptions. Inline arithmetic that bypasses a registered equation
+is invisible except where a judged key has no case (check 4); a person reading `analysis.py` is still the backstop.
