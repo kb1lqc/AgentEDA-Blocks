@@ -37,6 +37,15 @@ The `.zen` files are the source of truth for the circuit; review schematics in K
 `.zen`. The library checkout must stay outside this repo: `pcb` rejects any nested `pcb.toml` with a `[workspace]`
 section. Set `ZENER_LIBRARY` to use a different checkout.
 
+### Python environment
+
+Equation hashes and stamps come from `ast.dump`, which differs between Python minor versions, so the tools are pinned to
+Python 3.12 (the CI version); on another version every equation state shows UNKNOWN and stamping is refused.
+
+```sh
+python3.12 -m venv .venv && .venv/bin/pip install matplotlib   # then run python3 tools/*.py with .venv/bin/python
+```
+
 Setup and submitting a block, step by step: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Use (from the repo root)

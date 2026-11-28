@@ -14,7 +14,7 @@ design assumptions. The page states this.
 ## Homes (lowest one that owns all the inputs)
 | Home | Holds | Where | Stamp lives in |
 |---|---|---|---|
-| part | datasheet equations and single-part derived relations (Ohm's law, rated power, `resistance_worst`) | library `components/<Mfr>/<Value>/calc.py` + `[equation.<fn>]` in `component.toml` | the library |
+| part | datasheet equations and single-part derived relations (Ohm's law, rated power, `resistance_worst`) | library `components/<Mfr>/<Value>/calc.py` + `[equation.<fn>]` in `equations.toml` beside it (not in `component.toml`, whose hash is pinned in the datasheet ledger) | the library |
 | topic | equations spanning several parts or a topology (shunt self-heating, divider tolerance, FET turn-on SOA, sense-chain error stack-up; later, board rail budgets) | this repo `equations/<topic>.py` + `equations/<topic>.toml` | this repo |
 | block | an equation unique to one block | `blocks/<Block>/equations.py` + `equations.toml` | this repo |
 
@@ -35,8 +35,8 @@ Non-trivial numeric literals (anything but small integers and 0.5) are listed on
 - `title`; `kind` = `datasheet` | `derived` (not a datasheet equation: physical relation, composition, estimate).
 - `latex`: list, display math, no `$`, one line per derivation step, units on constants (`\,\mathrm{unit}`).
 - `symbols`: `name = { tex, meaning, unit }`. Keys must equal the function's parameter names plus `result` (or
-  `result.<name>` per tuple element). Machine-checked, so the record cannot drift from the signature.
-- `cite`: datasheet page and equation or figure (`datasheet`); `"not a datasheet equation"` (`derived`); `extends =
+  `result.<name>` per tuple element). Machine-checked, so the record cannot drift from the signature. A tuple element key is quoted in TOML (`"result.p"`); an unquoted `result.p` reads as a nested table and is reported as that slip.
+- `cite`: datasheet page and equation or figure (`datasheet`); `"not a datasheet equation"`, optionally `; <where the inputs come from>` (`derived`); `extends =
   "<id>"` when a derived equation modifies another (then the page shows both with changed terms highlighted).
 - `constants`: optional `name = { value, unit, basis }` for fixed named constants inside the function.
 - `reuse_search`: required on a new record: the terms searched and the ids considered (`"none found"` allowed with the
@@ -45,10 +45,10 @@ The docstring stays prose for humans and does not restate the record's numbers.
 
 ## Hash, stamp, state
 Hash: SHA-256 of `json.dumps(record without verified, sort_keys=True, separators=(",", ":"))`, `\n`, `ast.dump` of
-the dedented function (comments and formatting do not stale it). Callees are not hashed; the page lists `calls` with
+the dedented function without its docstring (comments, formatting and docstring edits do not stale it). `ast.dump` differs between Python versions, so hashes and stamps are valid only on the pinned minor version (3.12, the CI version); on another version states read UNKNOWN and `stamp` refuses. Callees are not hashed; the page lists `calls` with
 their states. Stamp: `verified = "human:<github-login> <YYYY-MM-DD> equation-review <id> hash <hash[:12]>"`, written by
-`python3 tools/equations.py stamp <id> ...`, run by the person, refused when `CLAUDECODE` is set, when the state is not
-NEW or STALE, or `FIX_FIRST`. CI: a new or changed human stamp names the PR author; component PRs carry no stamps, the
+`python3 tools/equations.py stamp <id> ...`, run by the person, refused when `CLAUDECODE` is set, when the state is
+`FIX_FIRST` or already `HUMAN_VERIFIED` (NEW, STALE and MACHINE_ONLY may be stamped). CI: a new or changed human stamp names the PR author; component PRs carry no stamps, the
 check is its own review PR (library rule). States: `HUMAN_VERIFIED` · `STALE` · `NEW` · `MACHINE_ONLY` · `FIX_FIRST`.
 This repo's page lists library equations with the library's state and no tick box (stamp them in the library repo).
 
@@ -91,16 +91,18 @@ equation is right and cites what it says, the code implements it as written (uni
 right quantities.**
 
 ## Math rendering
-LaTeX in the record is the source and is hashed. Markdown uses GitHub `$$ ... $$`. HTML uses KaTeX pinned to one
-release at least two weeks old from cdnjs, `throwOnError=false`; if it does not load, the LaTeX source shows as
-readable monospace. Inline bundling (~0.3 MB per page) is the offline option; decide at implementation.
+LaTeX in the record is the source and is hashed. The Markdown output renders it with GitHub `$$ ... $$` blocks (also
+VS Code preview); that is where math is read rendered. The HTML page loads no external script: it shows each equation as
+readable monospace LaTeX with the symbol table, tick box and stamp command. Embedding a math renderer in the HTML is a
+later option.
 
 ## Parts side (library; to move into its `docs/spec/`)
-`[equation.<fn>]` tables in `component.toml` for every function in `calc.py` that a block or example calls (others
+`[equation.<fn>]` tables in `equations.toml` for every function in `calc.py` that a block or example calls (others
 later); `lib/equations.py` implements the shared schema, hash, state, search, index and page code, imported by both
-repos (their `tools/equations.py` are thin wrappers). The library's review ledger and `tools/stamp.py` gain equation rows
-(`<Value>:eq.<fn>`). `lib.check` verifies signature = symbols. The existing "Not a DS equation" docstrings map to
-`kind = "derived"`.
+repos (their `tools/equations.py` are thin wrappers). Equation stamps are written by `tools/equations.py stamp
+<Value>:<fn>`, separate from the PDF-row ledger and `tools/stamp.py`; `tools/check_stamps.py` also scans `equations.toml`
+for the PR-author rule. `lib.check` verifies signature = symbols. `python3 -m lib.readme` generates the library's
+`docs/EQUATIONS.md`. The existing "Not a DS equation" docstrings map to `kind = "derived"`.
 
 ## Migration and first reuse targets
 Behaviour-preserving: move a block's calculations into functions, then check `values.json` and `design-analysis.md` are

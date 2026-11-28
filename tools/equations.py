@@ -1,0 +1,692 @@
+#!/usr/bin/env python3
+"""Equation records of this repo and the library (docs/spec/equations.md). Thin wrapper over the library's lib/equations.py.
+
+Usage (repo root; `--root R` and `--zl DIR` go before the command):
+  python3 tools/equations.py check [--log FILE]          machine checks 1-6; one count line, or the first 5 failures
+  python3 tools/equations.py find <terms...>             closest records of this repo and the library (run before writing one)
+  python3 tools/equations.py index [--out FILE]          write docs/EQUATIONS.md (generated, never hand-edited)
+  python3 tools/equations.py page [<Block> ...] --out-dir DIR   review page DIR/<Block>.html + .md (writes only those)
+  python3 tools/equations.py stamp [--who LOGIN] <id | prefix:fn> ...   a PERSON writes `verified` (never an agent)
+Homes here: equations/<topic>.py + .toml (ids eq.<topic>.<fn>) and blocks/<Block>/equations.py + .toml (ids <Block>.<fn>).
+Library equations (ids <Part>.<fn>) are read through the library's own loader and are never stamped here.
+Cases: benches/<Block>/docs/design-analysis/equation-cases.json, written by analysis/_eq.py.
+Exit 0 = ok, 1 = findings or refused, 2 = bad usage. Run on Python 3.12 (hashes and stamps are valid there only).
+"""
+
+import argparse
+import ast
+import copy
+import datetime
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import types
+from collections import namedtuple
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SHOWN = 5
+MIN_NODES = 8        # a function body smaller than this many AST nodes is too small to call a copy
+RTOL = 1e-9
+CASES_REL = "docs/design-analysis/equation-cases.json"
+INDEX_REL = "docs/EQUATIONS.md"
+
+Finding = namedtuple("Finding", "subject message")
+
+
+class LibraryMissing(Exception):
+    """The library checkout has no lib/equations.py (a release older than the equations module)."""
+
+
+def default_zl(root):
+    """The library checkout: $ZENER_LIBRARY or ../zener-library (the same rule as analysis/_zl.py)."""
+    return Path(os.environ.get("ZENER_LIBRARY", Path(root).parent / "zener-library")).resolve()
+
+
+_EQLIB = None
+
+
+def get_eqlib():
+    """The library's lib.equations module (library checkout put on sys.path as analysis/_zl.py does)."""
+    global _EQLIB
+    if _EQLIB is None:
+        lib_dir = default_zl(ROOT)
+        if "lib.equations" not in sys.modules and (lib_dir / "lib" / "equations.py").is_file() and str(lib_dir) not in sys.path:
+            sys.path.insert(0, str(lib_dir))
+        try:
+            from lib import equations as mod
+        except ImportError as e:
+            raise LibraryMissing(f"library at {lib_dir} has no lib/equations.py ({e}); use a release with the equations "
+                                 "module or set ZENER_LIBRARY") from None
+        _EQLIB = mod
+    return _EQLIB
+
+
+# ---------------------------------------------------------------- numbers and AST helpers
+
+def plain(x):
+    """JSON-ready value: tuples to lists, numeric types to float, anything else unchanged."""
+    if isinstance(x, (list, tuple)):
+        return [plain(i) for i in x]
+    if x is None or isinstance(x, (bool, int, str, float)):
+        return x
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return x
+
+
+def close(a, b):
+    """Equal within 1e-9 relative (lists elementwise); non-numbers must be equal."""
+    if isinstance(a, list) or isinstance(b, list):
+        return isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and all(close(x, y) for x, y in zip(a, b))
+    num = (int, float)
+    if isinstance(a, num) and isinstance(b, num) and not isinstance(a, bool) and not isinstance(b, bool):
+        if a == b or (a != a and b != b):
+            return True
+        return abs(a - b) <= RTOL * max(abs(a), abs(b))
+    return a == b
+
+
+def fmt(v):
+    if isinstance(v, list):
+        return "(" + ", ".join(fmt(i) for i in v) + ")"
+    if isinstance(v, float):
+        return f"{v:.9g}"
+    return str(v)
+
+
+def fmt_args(args):
+    return ", ".join(f"{k}={fmt(v)}" for k, v in sorted(args.items()))
+
+
+def normalised(node):
+    """ast.dump of a function with its name, docstring, annotations and every argument and local name made positional,
+    so two functions that differ only in naming and formatting dump equal."""
+    node = copy.deepcopy(node)
+    node.name, node.decorator_list, node.returns = "f", [], None
+    a = node.args
+    for arg in a.posonlyargs + a.args + a.kwonlyargs + [x for x in (a.vararg, a.kwarg) if x]:
+        arg.annotation = None
+    bound = {x.arg for x in ast.walk(node.args) if isinstance(x, ast.arg)}
+    bound |= {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    names = {}
+
+    class Rename(ast.NodeTransformer):
+        def _name(self, old):
+            return names.setdefault(old, f"_v{len(names)}")
+
+        def visit_arg(self, n):
+            n.arg = self._name(n.arg)
+            return n
+
+        def visit_Name(self, n):
+            if n.id in bound:
+                n.id = self._name(n.id)
+            return n
+
+    if node.body and isinstance(node.body[0], ast.Expr) and isinstance(getattr(node.body[0], "value", None), ast.Constant) \
+            and isinstance(node.body[0].value.value, str):
+        node.body = node.body[1:] or [ast.Pass()]
+    return ast.dump(Rename().visit(node))
+
+
+def node_count(node):
+    return sum(1 for _ in ast.walk(node))
+
+
+def _exec_module(path):
+    """Import a source file without writing bytecode and without registering it under its file name."""
+    mod = types.ModuleType("_eqmod_" + re.sub(r"\W", "_", str(path)))
+    mod.__file__ = str(path)
+    exec(compile(Path(path).read_text(encoding="utf-8"), str(path), "exec"), mod.__dict__)
+    return mod
+
+
+# ---------------------------------------------------------------- the repo
+
+class Repo:
+    """Equations of this repo (topic and block homes) and of the library, with every machine check applied."""
+
+    def __init__(self, root=ROOT, zl=None):
+        self.root = Path(root).resolve()
+        self.zl = Path(zl).resolve() if zl else default_zl(self.root)
+        self.eqlib = None
+        self.lib_note = ""
+        self.own, self.lib = [], []
+        self.home = {}                 # id -> ("topic", stem) | ("block", name) | ("library", part)
+        self.findings = []             # Finding(subject, message) not tied to one equation
+        self.case_eval = {}            # block -> [evaluated case dict]
+        self.account, self.values = {}, {}
+        self.not_migrated = []
+        self._mods = {}
+        self.by_id = {}
+        self.load()
+
+    # ---- loading
+    def own_modules(self):
+        """[(kind, name, prefix, toml, py)] for equations/<topic> and blocks/<Block>/equations."""
+        out = []
+        d = self.root / "equations"
+        stems = sorted({p.stem for p in list(d.glob("*.toml")) + list(d.glob("*.py")) if not p.name.startswith("_")})
+        out += [("topic", s, f"eq.{s}", d / f"{s}.toml", d / f"{s}.py") for s in stems]
+        for b in sorted((self.root / "blocks").glob("*/")):
+            if (b / "equations.toml").exists() or (b / "equations.py").exists():
+                out.append(("block", b.name, b.name, b / "equations.toml", b / "equations.py"))
+        return out
+
+    def bench_dirs(self):
+        return sorted(p for p in (self.root / "benches").glob("*/") if p.is_dir())
+
+    def load(self):
+        mods, benches = self.own_modules(), self.bench_dirs()
+        needs_lib = bool(mods) or any((b / CASES_REL).is_file() for b in benches)
+        try:
+            self.eqlib = get_eqlib()
+        except LibraryMissing as e:
+            if needs_lib:
+                self.findings.append(Finding("library", str(e)))
+            else:
+                self.lib_note = "library has no equations module"
+            return
+        for kind, name, prefix, toml, py in mods:
+            try:
+                eqs = self.eqlib.load(toml, py, prefix)
+                missing = self.eqlib.missing_records(py, toml) if py.exists() else []
+            except (self.eqlib.EquationsError, SyntaxError) as e:
+                self.findings.append(Finding(prefix, str(e)))
+                continue
+            for fn in missing:
+                self.findings.append(Finding(f"{prefix}.{fn}", f"public function in {py.name} has no [equation.{fn}] record"))
+            for eq in eqs:
+                self.home[eq.id] = (kind, name)
+            self.own += eqs
+        if self.zl.is_dir():
+            for d in self.eqlib.library_files(self.zl):
+                try:
+                    eqs = self.eqlib.load_folder(d)
+                except self.eqlib.EquationsError as e:
+                    self.lib_note = f"library {d.name}: {e}"
+                    continue
+                for eq in eqs:
+                    self.home[eq.id] = ("library", d.name)
+                self.lib += eqs
+        seen = {}
+        for eq in self.own + self.lib:
+            if eq.id in seen:
+                self.findings.append(Finding(eq.id, f"id is not unique (also {seen[eq.id]})"))
+            seen[eq.id] = eq.toml.name
+        self.by_id = {e.id: e for e in self.own + self.lib}
+        self.check_cases(benches)
+        self.check_copies()
+
+    # ---- machine check 3 and 4: cases
+    def _fn(self, eq):
+        path = eq.py
+        if path not in self._mods:
+            self._mods[path] = _exec_module(path)
+        return getattr(self._mods[path], eq.fn)
+
+    def _fail(self, eq, msg):
+        eq.errors.append(msg)
+        if eq.state != "UNKNOWN":
+            eq.state = "FIX_FIRST"
+
+    def check_cases(self, benches):
+        for b in benches:
+            block = b.name
+            cases_path = b / CASES_REL
+            account = self._json(b / "docs/design-analysis/account.json", block, required=False)
+            values = self._json(b / "docs/design-analysis/values.json", block, required=False)
+            self.account[block], self.values[block] = account or {}, values or {}
+            if not cases_path.is_file():
+                if account is not None:
+                    self.not_migrated.append(block)
+                continue
+            data = self._json(cases_path, block, required=True)
+            raw = data.get("cases") if isinstance(data, dict) else None
+            if not isinstance(raw, list):
+                self.findings.append(Finding(block, f"{CASES_REL}: expected an object with a 'cases' list"))
+                continue
+            evals = []
+            for i, c in enumerate(raw):
+                evals.append(self._eval_case(block, i, c))
+            self.case_eval[block] = evals
+            covered = {c["key"] for c in evals if c["key"]}
+            for key in self.judged_keys(block):
+                if key not in covered:
+                    self.findings.append(Finding(block, f"judged key '{key}' (account.json) has no case: it was computed "
+                                                        "inline, outside any reviewed equation"))
+
+    def _json(self, path, block, required):
+        if not path.is_file():
+            return None
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as e:
+            if required:
+                self.findings.append(Finding(block, f"{path.name}: not valid JSON ({e})"))
+            return None
+
+    def judged_keys(self, block):
+        acc = self.account.get(block) or {}
+        keys = set(acc.get("outputs", {}) if isinstance(acc.get("outputs"), dict) else {})
+        keys |= {r["key"] for r in acc.get("requirements", []) if isinstance(r, dict) and r.get("key")}
+        return sorted(keys)
+
+    def key_value(self, block, key):
+        """(found, value): values.json first, then the value of an account.json output of that name."""
+        if key in self.values.get(block, {}):
+            return True, self.values[block][key]
+        out = (self.account.get(block) or {}).get("outputs", {})
+        if isinstance(out, dict) and isinstance(out.get(key), dict) and "value" in out[key]:
+            return True, out[key]["value"]
+        return False, None
+
+    def _eval_case(self, block, i, c):
+        ev = {"id": "", "args": {}, "recorded": None, "key": None, "recomputed": None, "error": "", "match": False,
+              "values_v": None, "judged": False}
+        if not (isinstance(c, dict) and isinstance(c.get("id"), str) and isinstance(c.get("args"), dict) and "result" in c):
+            self.findings.append(Finding(block, f"case {i}: needs id, args and result"))
+            ev["error"] = "malformed case"
+            return ev
+        ev.update(id=c["id"], args=c["args"], recorded=c["result"], key=c.get("key"))
+        ev["judged"] = bool(ev["key"]) and ev["key"] in self.judged_keys(block)
+        eq = self.by_id.get(c["id"])
+        if eq is None:
+            self.findings.append(Finding(block, f"case {i}: no equation with id '{c['id']}'"))
+            ev["error"] = "unknown equation id"
+            return ev
+        try:
+            ev["recomputed"] = plain(self._fn(eq)(**c["args"]))
+        except Exception as e:  # shown as a finding, never raised: a check must finish
+            ev["error"] = f"{type(e).__name__}: {e}"
+            self._fail_case(eq, block, f"case '{c.get('key') or c['id']}' in {block}: call failed: {ev['error']}")
+            return ev
+        ev["match"] = close(ev["recomputed"], plain(c["result"]))
+        problems = []
+        if not ev["match"]:
+            problems.append(f"recomputed {fmt(ev['recomputed'])}, recorded {fmt(plain(c['result']))}")
+        if ev["key"]:
+            found, v = self.key_value(block, ev["key"])
+            ev["values_v"] = v if found else None
+            if not found:
+                problems.append(f"key '{ev['key']}' is in neither values.json nor account.json outputs")
+            elif not close(ev["recomputed"], plain(v)):
+                ev["match"] = False
+                problems.append(f"recomputed {fmt(ev['recomputed'])}, values.json['{ev['key']}'] = {fmt(plain(v))}")
+        for p in problems:
+            self._fail_case(eq, block, f"case '{ev['key'] or ev['id']}' in {block}: {p}")
+        return ev
+
+    def _fail_case(self, eq, block, msg):
+        if self.home.get(eq.id, ("",))[0] == "library":
+            self.findings.append(Finding(eq.id, msg))   # a library equation is the library's to fix; the case is here
+        else:
+            self._fail(eq, msg)
+
+    # ---- machine check 5: copies
+    def check_copies(self):
+        reg = {}
+        for eq in self.own + self.lib:
+            if not eq.src:
+                continue
+            try:
+                node = ast.parse(eq.src).body[0]
+            except SyntaxError:
+                continue
+            if node_count(node) >= MIN_NODES:
+                reg.setdefault(normalised(node), []).append(eq)
+        files = sorted((self.root / "blocks").glob("*/*.py")) + sorted((self.root / "equations").glob("*.py"))
+        for path in files:
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):
+                continue
+            rel = path.relative_to(self.root).as_posix()
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or node_count(node) < MIN_NODES:
+                    continue
+                hit = [e for e in reg.get(normalised(node), []) if not (e.py == path and e.fn == node.name)]
+                if hit:
+                    self.findings.append(Finding(f"{rel}:{node.lineno}", f"function '{node.name}' is a copy of registered "
+                                                 f"equation {hit[0].id}; call it instead of retyping it"))
+
+    # ---- results
+    def failures(self):
+        """Every finding as a printable line, in a stable order."""
+        out = [f"{e.id}: {m}" for e in self.own for m in e.errors]
+        return out + [f"{f.subject}: {f.message}" for f in self.findings]
+
+    def counts(self):
+        k = sum(e.state == "HUMAN_VERIFIED" for e in self.own)
+        m = len({e.id for e in self.own if e.errors}) + len(self.findings)
+        kl = sum(e.state == "HUMAN_VERIFIED" for e in self.lib)
+        return k, len(self.own), m, kl, len(self.lib)
+
+    def count_line(self):
+        k, n, m, kl, nl = self.counts()
+        lib = f"{kl} of {nl}" if self.eqlib else "n/a (no equations module)"
+        return f"equations: {k} of {n} checked ({m} FIX_FIRST); library: {lib}"
+
+    def used_by(self):
+        out = {}
+        for block, cs in sorted(self.case_eval.items()):
+            for c in cs:
+                out.setdefault(c["id"], set()).add(block)
+        return {k: ", ".join(sorted(v)) for k, v in out.items()}
+
+    # ---- index
+    def index_markdown(self):
+        used = self.used_by()
+        head = ["id", "title", "kind", "result unit", "symbols", "home", "used by"]
+        cell = lambda x: str(x).replace("|", "\\|").replace("\n", " ")  # noqa: E731
+        out = ["# Equations", "",
+               "Generated by `python3 tools/equations.py index`; never hand-edited. Spec: `docs/spec/equations.md`. "
+               "States are not listed: they are computed (this repo's on the review page, the library's in its repo).", ""]
+        rows = self.eqlib.index_rows(self.own + self.lib, used) if self.eqlib else []
+        if rows:
+            out += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+            for r in rows:
+                kind, name = self.home[r["id"]]
+                out.append("| " + " | ".join(cell(x) for x in (r["id"], r["title"], r["kind"], r["unit"], r["symbols"],
+                                                              kind, r["used_by"])) + " |")
+        else:
+            out.append("No equations visible.")
+        return "\n".join(out) + "\n"
+
+    # ---- page
+    def selection(self, block):
+        """(own equations, library equations) a page for `block` shows: its own, plus every equation its cases call, plus
+        the `extends` bases of those."""
+        called = {c["id"] for c in self.case_eval.get(block, [])}
+        ids = {e.id for e in self.own if self.home[e.id] == ("block", block)} | called
+        todo = list(ids)
+        while todo:
+            eq = self.by_id.get(todo.pop())
+            base = eq.record.get("extends") if eq else None
+            if base in self.by_id and base not in ids:
+                ids.add(base)
+                todo.append(base)
+        own = [e for e in self.own if e.id in ids]
+        return own, [e for e in self.lib if e.id in ids]
+
+    def case_rows(self, eq, block):
+        return [c for c in self.case_eval.get(block, []) if c["id"] == eq.id]
+
+    def other_blocks(self, eq, block):
+        return sorted(b for b, cs in self.case_eval.items() if b != block and any(c["id"] == eq.id for c in cs))
+
+    def summary_row(self, block, key):
+        """account.json requirement row whose `key` is this case's key (rows carry no key today: then empty)."""
+        for r in (self.account.get(block) or {}).get("requirements", []):
+            if isinstance(r, dict) and key and r.get("key") == key:
+                return r
+        return None
+
+    def _case_cells(self, c, block):
+        sr = self.summary_row(block, c["key"])
+        mark = "ok" if c["match"] else ("ERROR " + c["error"] if c["error"] else "MISMATCH")
+        return [c["key"] or "", fmt_args(c["args"]), fmt(c["recomputed"]) if c["recomputed"] is not None else "",
+                fmt(plain(c["recorded"])), fmt(plain(c["values_v"])) if c["values_v"] is not None else "",
+                "judged" if c["judged"] else "", (sr or {}).get("result", ""), (sr or {}).get("limit", ""),
+                (sr or {}).get("margin", ""), mark]
+
+    CASE_HEAD = ["key", "args", "recomputed", "recorded", "values.json", "judged", "Summary row", "limit", "margin", "check"]
+
+    def cases_html(self, eq, block):
+        rows, others = self.case_rows(eq, block), self.other_blocks(eq, block)
+        if not rows and not others:
+            return ""
+        h = html.escape
+        out = ["<p><b>Cases in this block</b> (recomputed by calling the function, not taken from the analysis)</p>"] if rows else []
+        if rows:
+            out.append("<table><tr>" + "".join(f"<th>{h(x)}</th>" for x in self.CASE_HEAD) + "</tr>" + "".join(
+                "<tr>" + "".join(f"<td>{h(x)}</td>" for x in self._case_cells(c, block)) + "</tr>" for c in rows) + "</table>")
+        if others:
+            out.append(f"<p>Also used in: {h(', '.join(others))}</p>")
+        return "\n".join(out)
+
+    def cases_markdown(self, eq, block):
+        rows, others = self.case_rows(eq, block), self.other_blocks(eq, block)
+        cell = lambda x: str(x).replace("|", "\\|").replace("\n", " ")  # noqa: E731
+        out = []
+        if rows:
+            out += ["Cases in this block (recomputed by calling the function):", "", "| " + " | ".join(self.CASE_HEAD) + " |",
+                    "|" + "---|" * len(self.CASE_HEAD)]
+            out += ["| " + " | ".join(cell(x) for x in self._case_cells(c, block)) + " |" for c in rows] + [""]
+        if others:
+            out += ["Also used in: " + ", ".join(others), ""]
+        return out
+
+    def page_html(self, title, block):
+        e = self.eqlib
+        own, libs = self.selection(block) if block else (self.own, [x for x in self.lib if x.id in self.used_by()])
+        by_id = {x.id: x for x in own + libs}
+        h = html.escape
+        body = []
+        for eq in e.order_cards(own):
+            card = e.card_html(eq, by_id=by_id) + self.cases_html(eq, block)
+            if eq.state == "HUMAN_VERIFIED":
+                body.append(f"<details><summary>{h(eq.record.get('title', eq.fn))} <code>{h(eq.id)}</code> HUMAN_VERIFIED"
+                            f"</summary>{card}</details>")
+            else:
+                body.append(f"<article>{card}</article>")
+        if libs:
+            body.append("<h2>Library equations called (state from the library; no tick box: stamp them in the library repo)</h2>")
+            for eq in e.order_cards(libs):
+                card = e.card_html(eq, tick=False, by_id=by_id)
+                body.append(f"<details><summary>{h(eq.record.get('title', eq.fn))} <code>{h(eq.id)}</code> library "
+                            f"{h(eq.state)}</summary>{card}{self.cases_html(eq, block)}</details>")
+        note = ""
+        if block and block in self.not_migrated:
+            note = '<p class="warn">Not migrated: this block has no equation-cases.json yet.</p>'
+        ver = e.version_warning()
+        return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{h(title)}</title>
+<style>{e.CSS}</style></head><body>
+<h1>{h(title)}</h1>
+<p><b>{h(e.status_line(own))}</b>; {len(libs)} library equation(s) called</p>
+{note}{('<p class="warn">' + h(ver) + '</p>') if ver else ''}
+<p class="mut">Out of scope: datasheet row values and boxes, the worst-case method, design assumptions. {h(e.LIMITS)}</p>
+<p><b>Stamp command</b> <span id="ticked" class="mut"></span><br><textarea id="stamp-cmd" rows="3" readonly></textarea></p>
+{chr(10).join(body)}
+<script>{e.JS}</script>
+</body></html>
+"""
+
+    @staticmethod
+    def _sections(text):
+        """(head lines, [(first line, lines)]) split at top-level `## ` headings (fenced code is skipped)."""
+        head, secs, fence = [], [], False
+        for ln in text.split("\n"):
+            if ln.startswith("```"):
+                fence = not fence
+            elif not fence and ln.startswith("## "):
+                secs.append([ln, []])
+                continue
+            (secs[-1][1] if secs else head).append(ln)
+        return head, secs
+
+    def _with_cases(self, text, block, demote=False):
+        head, secs = self._sections(text)
+        out = [] if demote else list(head)
+        for first, lines in secs:
+            m = re.match(r"^`([^`]+)` ", next((x for x in lines if x.strip()), ""))
+            eq = self.by_id.get(m.group(1)) if m else None
+            body = list(lines)
+            while body and not body[-1].strip():
+                body.pop()
+            out += [("#" + first) if demote else first] + body + [""]
+            if eq:
+                out += self.cases_markdown(eq, block)
+        return out
+
+    def page_markdown(self, title, block):
+        e = self.eqlib
+        own, libs = self.selection(block) if block else (self.own, [x for x in self.lib if x.id in self.used_by()])
+        out = self._with_cases(e.page_markdown(own, title), block) if own else [f"# {title}", "", "No equations of its own.", ""]
+        if block and block in self.not_migrated:
+            out += ["Not migrated: this block has no equation-cases.json yet.", ""]
+        if libs:
+            out += ["## Library equations called", "", "State from the library; stamp them in the library repo "
+                    "(no tick, no stamp command here).", ""]
+            out += self._with_cases(e.page_markdown(libs, title), block, demote=True)
+        return "\n".join(out).rstrip("\n") + "\n"
+
+
+# ---------------------------------------------------------------- commands
+
+def run_check(root=ROOT, zl=None, shown=SHOWN):
+    """(ok, count line, [failure lines], [notes]) for tools/verify.py and `check`."""
+    repo = Repo(root, zl)
+    notes = []
+    if repo.not_migrated:
+        notes.append("not migrated: " + ", ".join(sorted(repo.not_migrated)))
+    if repo.lib_note:
+        notes.append(repo.lib_note)
+    fails = repo.failures()
+    index = repo.root / INDEX_REL
+    if repo.eqlib and not fails and index.is_file() and index.read_text(encoding="utf-8") != repo.index_markdown():
+        fails.append(f"{INDEX_REL}: stale; run python3 tools/equations.py index")
+    return not fails, repo.count_line(), fails, notes, repo
+
+
+def cmd_check(a):
+    ok, line, fails, notes, repo = run_check(a.root, a.zl)
+    w = repo.eqlib.version_warning() if repo.eqlib else None
+    if w:
+        print(w)
+    if a.log:
+        Path(a.log).write_text("\n".join(fails) + "\n", encoding="utf-8")
+    print(("PASS " if ok else "FAIL ") + line)
+    for f in fails[:SHOWN]:
+        print("  " + f)
+    if len(fails) > SHOWN:
+        print(f"  ... {len(fails) - SHOWN} more" + (f" (full list: {a.log})" if a.log else " (use --log FILE)"))
+    return 0 if ok else 1
+
+
+def cmd_find(a):
+    repo = Repo(a.root, a.zl)
+    if not repo.eqlib:
+        print("FAIL " + "; ".join(f.message for f in repo.findings))
+        return 1
+    print("\n".join(repo.eqlib.find_lines(a.terms, repo.own + repo.lib)))
+    return 0
+
+
+def cmd_index(a):
+    repo = Repo(a.root, a.zl)
+    if not repo.eqlib:
+        print("FAIL " + "; ".join(f.message for f in repo.findings))
+        return 1
+    out = Path(a.out) if a.out else repo.root / INDEX_REL
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(repo.index_markdown(), encoding="utf-8")
+    print(f"wrote {out}")
+    return 0
+
+
+def cmd_page(a):
+    repo = Repo(a.root, a.zl)
+    if not repo.eqlib:
+        print("FAIL " + "; ".join(f.message for f in repo.findings))
+        return 1
+    w = repo.eqlib.version_warning()
+    if w:
+        print(w)
+    out_dir = Path(a.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for block in a.blocks or [None]:
+        name = block or "equations"
+        title = f"Equations review: {block or repo.root.name}"
+        (out_dir / f"{name}.html").write_text(repo.page_html(title, block), encoding="utf-8")
+        (out_dir / f"{name}.md").write_text(repo.page_markdown(title, block), encoding="utf-8")
+        print(f"wrote {out_dir / (name + '.html')} and {name}.md")
+    return 0
+
+
+def github_login():
+    try:
+        r = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+
+def cmd_stamp(a):
+    if os.environ.get("CLAUDECODE"):
+        print("refused: running inside Claude Code (CLAUDECODE is set); a person must run the stamp in their own shell")
+        return 1
+    repo = Repo(a.root, a.zl)
+    if not repo.eqlib:
+        print("FAIL " + "; ".join(f.message for f in repo.findings))
+        return 1
+    who = a.who or github_login()
+    if not who:
+        print("refused: no GitHub login: run `gh auth login`, or pass --who <github-login>")
+        return 1
+    day = datetime.date.today().isoformat()
+    chosen, problems = [], []
+    for ref in a.refs:
+        eq_id = ref.replace(":", ".", 1)
+        eq = repo.by_id.get(eq_id)
+        if eq is None:
+            problems.append(f"{ref}: no such equation")
+        elif repo.home[eq.id][0] == "library":
+            problems.append(f"{ref}: a library equation; stamp it in the library repo")
+        else:
+            why = repo.eqlib.stamp_refusal(eq, who)
+            if why:
+                problems.append(f"{ref}: {why}")
+            chosen.append(eq)
+    if problems:
+        print("refused (nothing written):")
+        for p in problems[:SHOWN]:
+            print("  " + p)
+        return 1
+    for eq in chosen:
+        repo.eqlib.write_stamp(eq.toml, eq.fn, repo.eqlib.stamp_line(eq, who, day))
+    print(f"stamped {len(chosen)}: " + ", ".join(e.id for e in chosen))
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--root", type=Path, default=ROOT)
+    p.add_argument("--zl", type=Path, default=None, help="library checkout whose components/ are read (default $ZENER_LIBRARY)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("check")
+    s.add_argument("--log")
+    s = sub.add_parser("find")
+    s.add_argument("terms", nargs="+")
+    s = sub.add_parser("index")
+    s.add_argument("--out")
+    s = sub.add_parser("page")
+    s.add_argument("blocks", nargs="*")
+    s.add_argument("--out-dir", required=True)
+    s = sub.add_parser("stamp")
+    s.add_argument("--who")
+    s.add_argument("refs", nargs="+")
+    a = p.parse_args(argv)
+    os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    sys.dont_write_bytecode = True
+    try:
+        return {"check": cmd_check, "find": cmd_find, "index": cmd_index, "page": cmd_page, "stamp": cmd_stamp}[a.cmd](a)
+    except (LibraryMissing, ImportError) as e:
+        print(f"FAIL equations: {e}")
+        return 1
+    except Exception as e:  # fail closed, one line
+        if a.cmd != "check" and not isinstance(e, OSError):
+            raise
+        print(f"FAIL equations: {type(e).__name__}: {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

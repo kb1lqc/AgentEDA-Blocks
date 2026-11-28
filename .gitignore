@@ -39,6 +39,7 @@ build/
 **/.history/
 
 # Python
+.venv/
 __pycache__/
 *.pyc
 
