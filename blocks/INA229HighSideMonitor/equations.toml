@@ -1,0 +1,253 @@
+# Records of blocks/INA229HighSideMonitor/equations.py (docs/spec/equations.md). Written by hand from the function bodies;
+# `verified` is written only by `tools/equations.py stamp`, run by a person.
+
+[equation.vsense_round_up_mv]
+title = "Self-heated worst sense voltage rounded up to 0.1 mV (vsense_max configuration)"
+kind = "derived"
+latex = [
+  'V_\mathrm{cfg}\,[\mathrm{mV}] = \frac{1}{10}\,\left\lceil \mathrm{round}\!\left(10^{4}\,V_s,\ 6\right) \right\rceil',
+]
+cite = "not a datasheet equation; V_s is the self-heated worst sense voltage (shunt R bound and rise, this block), the 0.1 mV step is the bench vsense_max configuration rule"
+note = "The rounding is a design choice of the bench configuration (vsense_max), applied to the estimate of the self-heated worst case. The round(..., 6) inside is a float guard against binary noise before the ceiling, not a physical quantity."
+
+reuse_search = "find: vsense rounding sense voltage configuration round up; none found. Not the library: the step is this block's configuration."
+
+[equation.vsense_round_up_mv.constants]
+step_mv = { value = 0.1, unit = "mV", basis = "bench vsense_max configuration step (0.1 mV): the code encodes it as the 1e4 scale on V_s and the division by 10" }
+
+[equation.vsense_round_up_mv.symbols]
+vs_v = { tex = 'V_s', meaning = "self-heated worst sense voltage (ESTIMATE)", unit = "V" }
+result = { tex = 'V_\mathrm{cfg}', meaning = "configuration value, rounded up to 0.1 mV", unit = "mV" }
+
+[equation.vsense_max_v]
+title = "Vsense configuration limit in volts (judged vsense_max)"
+kind = "derived"
+latex = [
+  'V_\mathrm{max} = \frac{V_\mathrm{cfg}}{1000}',
+]
+cite = "not a datasheet equation; vsense_round_up_mv of this block, converted from mV to V"
+note = "The divisor 1e3 is the plain mV-to-V unit conversion, not a named constant."
+reuse_search = "find: vsense max limit configuration volts; none found. Composes vsense_round_up_mv of this block."
+
+[equation.vsense_max_v.symbols]
+vs_v = { tex = 'V_s', meaning = "self-heated worst sense voltage (ESTIMATE)", unit = "V" }
+result = { tex = 'V_\mathrm{max}', meaning = "configuration limit, rounded up to 0.1 mV", unit = "V" }
+
+[equation.fs_error]
+title = "INA229 current error with the shunt at ambient (tolerance, TCR, gain, offset, SHUNT_CAL)"
+kind = "derived"
+latex = [
+  'R_\mathrm{act} = R_\mathrm{WSK2512}\bigl(R_\mathrm{nom},\varepsilon,\alpha,T_c,T_\mathrm{ref}\bigr)',
+  'I_\mathrm{seen} = I \,\frac{R_\mathrm{act}}{R_\mathrm{nom}}\,c_\mathrm{cal}',
+  'e = (I_\mathrm{seen} - I) + e_\mathrm{INA}\bigl(I_\mathrm{seen},\,R_\mathrm{nom},\,V_\mathrm{os},\,\dot V_\mathrm{os},\,g_\mathrm{err},\,\dot g,\,T_c\bigr)',
+]
+cite = "not a datasheet equation; shunt tolerance (DS p.1) and TCR (DS p.2) of the WSK2512 code, INA229 gain and offset terms (DS p.5) through the INA229 current_error, SHUNT_CAL scale c_cal (DS p.30, Eq. 2)"
+note = "The INA229 terms are the library INA229 calc.current_error (no library record yet). The error is quadratic in T_c, so the caller samples interior points."
+reuse_search = "find: current gain offset error; WSK2512.resistance_worst (called, not copied); INA229 current_error (library calc, no record in the library). None other."
+
+[equation.fs_error.symbols]
+i_true = { tex = 'I', meaning = "true current through the shunt, signed", unit = "A" }
+r_nom = { tex = 'R_\mathrm{nom}', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
+r_tol = { tex = '\varepsilon', meaning = "shunt tolerance of the row, as a fraction", unit = "1" }
+r_tcr = { tex = '\alpha', meaning = "shunt TCR of the row", unit = "1/degC" }
+t_c = { tex = 'T_c', meaning = "ambient (shunt and INA229) temperature", unit = "degC" }
+gserr = { tex = 'g_\mathrm{err}', meaning = "INA229 gain error at 25 degC, as a fraction", unit = "1" }
+gs_drift = { tex = '\dot g', meaning = "INA229 gain drift, 1/degC", unit = "1/degC" }
+vos25 = { tex = 'V_\mathrm{os}', meaning = "INA229 offset at 25 degC", unit = "V" }
+vos_drift = { tex = '\dot V_\mathrm{os}', meaning = "INA229 offset drift", unit = "V/degC" }
+cal_gain = { tex = 'c_\mathrm{cal}', meaning = "SHUNT_CAL register scale (1 when the raw value is an integer)", unit = "1" }
+t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance", unit = "degC" }
+result = { tex = 'e', meaning = "measured minus true current (positive = reads high)", unit = "A" }
+
+[equation.fs_error_sh]
+title = "INA229 current error with the shunt at its self-heated element temperature (ESTIMATE)"
+kind = "derived"
+extends = "INA229HighSideMonitor.fs_error"
+latex = [
+  'R_\mathrm{act} = R_\mathrm{WSK2512}\bigl(R_\mathrm{nom},\varepsilon,\alpha,T_\mathrm{sh},T_\mathrm{ref}\bigr)',
+  'I_\mathrm{seen} = I \,\frac{R_\mathrm{act}}{R_\mathrm{nom}}\,c_\mathrm{cal}',
+  'e = (I_\mathrm{seen} - I) + e_\mathrm{INA}\bigl(I_\mathrm{seen},\,R_\mathrm{nom},\,V_\mathrm{os},\,\dot V_\mathrm{os},\,g_\mathrm{err},\,\dot g,\,T_\mathrm{amb}\bigr)',
+]
+cite = "not a datasheet equation; extends fs_error. Changed terms: the shunt resistance is at the element temperature T_sh (not T_c), and the INA229 gain and offset terms are at the ambient T_amb (not T_c). ESTIMATE of T_sh: rise, theta_est from the DS p.3 derating curve (curve)"
+note = "ESTIMATE: the element temperature is an estimate (theta_est, the derating curve). Every other term is as in fs_error. The function is multilinear in T_sh and T_amb."
+reuse_search = "find: current gain offset error shunt element; WSK2512.resistance_worst (called, not copied); INA229 current_error (library calc). Same family as fs_error."
+
+[equation.fs_error_sh.symbols]
+i_true = { tex = 'I', meaning = "true current through the shunt, signed", unit = "A" }
+r_nom = { tex = 'R_\mathrm{nom}', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
+r_tol = { tex = '\varepsilon', meaning = "shunt tolerance of the row, as a fraction", unit = "1" }
+r_tcr = { tex = '\alpha', meaning = "shunt TCR of the row", unit = "1/degC" }
+t_sh = { tex = 'T_\mathrm{sh}', meaning = "shunt element temperature (ESTIMATE)", unit = "degC" }
+t_amb = { tex = 'T_\mathrm{amb}', meaning = "ambient temperature of the INA229", unit = "degC" }
+gserr = { tex = 'g_\mathrm{err}', meaning = "INA229 gain error at 25 degC, as a fraction", unit = "1" }
+gs_drift = { tex = '\dot g', meaning = "INA229 gain drift, 1/degC", unit = "1/degC" }
+vos25 = { tex = 'V_\mathrm{os}', meaning = "INA229 offset at 25 degC", unit = "V" }
+vos_drift = { tex = '\dot V_\mathrm{os}', meaning = "INA229 offset drift", unit = "V/degC" }
+cal_gain = { tex = 'c_\mathrm{cal}', meaning = "SHUNT_CAL register scale", unit = "1" }
+t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance", unit = "degC" }
+result = { tex = 'e', meaning = "measured minus true current, self-heated (ESTIMATE)", unit = "A" }
+
+[equation.meas_i]
+title = "INA229 current reading before calibration"
+kind = "derived"
+latex = [
+  'R_\mathrm{act} = R_\mathrm{WSK2512}\bigl(R_\mathrm{nom},\tau,\alpha,T_\mathrm{el},T_\mathrm{ref}\bigr) + \Delta R_\mathrm{s}',
+  'I_\mathrm{seen} = I \,\frac{R_\mathrm{act}}{R_\mathrm{nom}}\,c_\mathrm{cal}',
+  'I_\mathrm{meas} = I_\mathrm{seen} + e_\mathrm{INA}\bigl(I_\mathrm{seen},\,R_\mathrm{nom},\,V_\mathrm{os},\,\dot V_\mathrm{os},\,g_\mathrm{err},\,\dot g,\,T_\mathrm{amb}\bigr)',
+]
+cite = "not a datasheet equation; shunt tolerance tau and TCR alpha (DS p.1, p.2); solder-heat shift Delta R_s = WSK2512 component.toml row perf_solder_heat (DS p.3, PERFORMANCE, Resistance to solder heat, TEST LIMITS, +/-0.5 %) plus row perf_offset_ohm (DS p.3, TEST LIMITS, +0.0005 ohm); INA229 gain and offset (DS p.5) through INA229 current_error; SHUNT_CAL scale (DS p.30)"
+note = "No calibration: every term stays. Element temperature T_el is an ESTIMATE when supplied from the rise of the shunt."
+reuse_search = "find: current reading measurement shunt tolerance; WSK2512.resistance_worst (called, not copied); INA229 current_error (library calc). Same family as fs_error (no record for the uncalibrated reading)."
+
+[equation.meas_i.symbols]
+i_true = { tex = 'I', meaning = "true current through the shunt, signed", unit = "A" }
+r_nom = { tex = 'R_\mathrm{nom}', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
+t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance", unit = "degC" }
+tau = { tex = '\tau', meaning = "shunt initial tolerance, as a fraction", unit = "1" }
+alpha = { tex = '\alpha', meaning = "shunt TCR", unit = "1/degC" }
+s_abs = { tex = '\Delta R_\mathrm{s}', meaning = "additive resistance shift (solder heat), ohm", unit = "ohm" }
+t_el = { tex = 'T_\mathrm{el}', meaning = "shunt element temperature", unit = "degC" }
+t_amb = { tex = 'T_\mathrm{amb}', meaning = "ambient temperature of the INA229", unit = "degC" }
+gserr = { tex = 'g_\mathrm{err}', meaning = "INA229 gain error at 25 degC, as a fraction", unit = "1" }
+gs_drift = { tex = '\dot g', meaning = "INA229 gain drift, 1/degC", unit = "1/degC" }
+vos25 = { tex = 'V_\mathrm{os}', meaning = "INA229 offset at 25 degC", unit = "V" }
+vos_drift = { tex = '\dot V_\mathrm{os}', meaning = "INA229 offset drift", unit = "V/degC" }
+cal_gain = { tex = 'c_\mathrm{cal}', meaning = "SHUNT_CAL register scale (1 when none)", unit = "1" }
+result = { tex = 'I_\mathrm{meas}', meaning = "current reading before calibration (positive = reads high)", unit = "A" }
+
+[equation.fs_uncal_error]
+title = "Uncalibrated BOL current error (reading minus true)"
+kind = "derived"
+extends = "INA229HighSideMonitor.meas_i"
+latex = [
+  'e_\mathrm{uncal} = I_\mathrm{meas}(I) - I',
+]
+cite = "not a datasheet equation; extends meas_i. Changed term: the true current is subtracted (the error, not the reading); no term is removed, since there is no calibration"
+reuse_search = "find: uncalibrated current error reading; none found as a record. Composes meas_i of this block."
+
+[equation.fs_uncal_error.symbols]
+i_true = { tex = 'I', meaning = "true current through the shunt, signed", unit = "A" }
+r_nom = { tex = 'R_\mathrm{nom}', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
+t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance", unit = "degC" }
+tau = { tex = '\tau', meaning = "shunt initial tolerance, as a fraction", unit = "1" }
+alpha = { tex = '\alpha', meaning = "shunt TCR", unit = "1/degC" }
+s_abs = { tex = '\Delta R_\mathrm{s}', meaning = "additive resistance shift (solder heat), ohm", unit = "ohm" }
+t_sh = { tex = 'T_\mathrm{sh}', meaning = "shunt element temperature (ESTIMATE)", unit = "degC" }
+t_amb = { tex = 'T_\mathrm{amb}', meaning = "ambient temperature of the INA229", unit = "degC" }
+gserr = { tex = 'g_\mathrm{err}', meaning = "INA229 gain error at 25 degC, as a fraction", unit = "1" }
+gs_drift = { tex = '\dot g', meaning = "INA229 gain drift, 1/degC", unit = "1/degC" }
+vos25 = { tex = 'V_\mathrm{os}', meaning = "INA229 offset at 25 degC", unit = "V" }
+vos_drift = { tex = '\dot V_\mathrm{os}', meaning = "INA229 offset drift", unit = "V/degC" }
+cal_gain = { tex = 'c_\mathrm{cal}', meaning = "SHUNT_CAL register scale", unit = "1" }
+result = { tex = 'e_\mathrm{uncal}', meaning = "uncalibrated error, measured minus true (positive = reads high)", unit = "A" }
+
+[equation.fs_cal_error]
+title = "Calibrated BOL current error after one-point gain calibration"
+kind = "derived"
+extends = "INA229HighSideMonitor.meas_i"
+latex = [
+  'M_\mathrm{cal} = I_\mathrm{meas}(I_\mathrm{cal};\,T_\mathrm{cal},T_\mathrm{cal,amb}) + q_\mathrm{cal}',
+  'k = \frac{I_\mathrm{cal}\,(1 + e_\mathrm{ref})}{M_\mathrm{cal}}',
+  'e_\mathrm{cal} = k\,I_\mathrm{meas}(I;\,T_\mathrm{sh},T_\mathrm{amb}) - I',
+]
+cite = "not a datasheet equation; extends meas_i. Changed terms: the one-point gain k, the calibration reading with the 1 LSB q_cal (DS p.30 Eq. 3), and the reference e_ref (CAL_REF_PCT, design input). cal_gain is omitted (1.0) at both meas_i calls: the calibration constant k absorbs a scalar"
+note = "The gain absorbs every term that scales the whole reading at the cal point. The offset share away from the cal point is not a gain and stays."
+reuse_search = "find: calibration calibrated gain one-point cal; none found as a record. Composes meas_i of this block and the library current_error through meas_i."
+
+[equation.fs_cal_error.symbols]
+i_true = { tex = 'I', meaning = "true current through the shunt, signed", unit = "A" }
+r_nom = { tex = 'R_\mathrm{nom}', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
+t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance", unit = "degC" }
+cal_i = { tex = 'I_\mathrm{cal}', meaning = "one-point calibration current", unit = "A" }
+cal_ta = { tex = 'T_\mathrm{cal,amb}', meaning = "ambient at the calibration", unit = "degC" }
+tau = { tex = '\tau', meaning = "shunt initial tolerance, as a fraction", unit = "1" }
+alpha = { tex = '\alpha', meaning = "shunt TCR", unit = "1/degC" }
+s_abs = { tex = '\Delta R_\mathrm{s}', meaning = "additive resistance shift (solder heat), ohm", unit = "ohm" }
+t_cal = { tex = 'T_\mathrm{cal}', meaning = "shunt element temperature at the calibration (ESTIMATE)", unit = "degC" }
+t_sh = { tex = 'T_\mathrm{sh}', meaning = "shunt element temperature in operation (ESTIMATE)", unit = "degC" }
+t_amb = { tex = 'T_\mathrm{amb}', meaning = "ambient temperature in operation", unit = "degC" }
+gserr = { tex = 'g_\mathrm{err}', meaning = "INA229 gain error at 25 degC, as a fraction", unit = "1" }
+gs_drift = { tex = '\dot g', meaning = "INA229 gain drift, 1/degC", unit = "1/degC" }
+vos25 = { tex = 'V_\mathrm{os}', meaning = "INA229 offset at 25 degC", unit = "V" }
+vos_drift = { tex = '\dot V_\mathrm{os}', meaning = "INA229 offset drift", unit = "V/degC" }
+e_ref = { tex = 'e_\mathrm{ref}', meaning = "one-point calibration reference accuracy, as a fraction", unit = "1" }
+q_cal = { tex = 'q_\mathrm{cal}', meaning = "1 LSB quantisation of the reading at the calibration point", unit = "A" }
+result = { tex = 'e_\mathrm{cal}', meaning = "calibrated error, measured minus true (positive = reads high)", unit = "A" }
+
+[equation.vbus_error]
+title = "INA229 bus-voltage measurement error (gain, offset, drift, PSRR)"
+kind = "derived"
+latex = [
+  'V_\mathrm{meas} = V(1 + g_\mathrm{b} + \dot g_\mathrm{b}\,(T - 25)) + V_\mathrm{bus,os} + \dot V_\mathrm{bus,os}\,(T - 25) + \kappa\,\Delta V_\mathrm{s}',
+  'e_V = V_\mathrm{meas} - V',
+]
+cite = "not a datasheet equation; GBERR, GB_DRFT, Vos_bus, dVos/dT (DS p.5); PSRR offset of VBUS vs VS (DS p.5, typ only, V/V); supply deviation from the PSRR reference (design input)"
+note = "The 25.0 in the code is the DS drift reference (Vos_bus and GB_DRFT rows at 25 degC, DS p.5, as the vbus_error docstring cites). In the power call (power_error) the PSRR term vos_bus_psrr and dvs are both taken as 0.0, so the PSRR term is excluded there (typical only)."
+
+reuse_search = "find: bus voltage vbus gberr offset gain; none found as a record. The INA229 bus rows are not in the library records."
+
+[equation.vbus_error.constants]
+t_ref_drift_c = { value = 25.0, unit = "degC", basis = "DS p.5 reference temperature of the Vos_bus and GB_DRFT drift rows (vbus_error docstring)" }
+
+[equation.vbus_error.symbols]
+v_true = { tex = 'V', meaning = "true bus voltage", unit = "V" }
+vos_bus = { tex = 'V_\mathrm{bus,os}', meaning = "VBUS offset at 25 degC", unit = "V" }
+vos_bus_drift = { tex = '\dot V_\mathrm{bus,os}', meaning = "VBUS offset drift", unit = "V/degC" }
+vos_bus_psrr = { tex = '\kappa', meaning = "VBUS offset vs supply (PSRR), V/V", unit = "1" }
+dvs = { tex = '\Delta V_\mathrm{s}', meaning = "supply deviation from the PSRR reference", unit = "V" }
+gberr = { tex = 'g_\mathrm{b}', meaning = "VBUS gain error at 25 degC, as a fraction", unit = "1" }
+gb_drift = { tex = '\dot g_\mathrm{b}', meaning = "VBUS gain drift, 1/degC", unit = "1/degC" }
+t_c = { tex = 'T', meaning = "ambient temperature", unit = "degC" }
+result = { tex = 'e_V', meaning = "bus-voltage error, measured minus true (positive = reads high)", unit = "V" }
+
+[equation.power_error]
+title = "Fractional error of the INA229 power reading"
+kind = "derived"
+latex = [
+  'e_I = e_\mathrm{fs}(I, R_\mathrm{nom}, \varepsilon, \alpha, T_c, \ldots) + e_\mathrm{lsb,I}',
+  'e_V = e_\mathrm{bus}(V, T_c) + e_\mathrm{lsb,V}',
+  'e_P = \frac{(I + e_I)\,(V + e_V)}{I\,V} - 1',
+]
+cite = "not a datasheet equation; fs_error (current) and vbus_error (bus) of this block, 1 LSB terms (DS p.30 Eq. 3); PSRR term excluded (typical only)"
+note = "The power error is the product of the two reading errors at one shared ambient T_c; the caller takes the extremes over the power temperature points. The power call sets vos_bus_psrr and dvs to 0.0 (PSRR excluded). The function divides by i_true x v_true: undefined at zero current or zero bus voltage; the analysis never calls it there."
+reuse_search = "find: power error fractional; WSK2512.dissipation and eq.shunt_selfheating.power_worst are shunt power, not this error. None found. Composes fs_error and vbus_error of this block."
+
+[equation.power_error.symbols]
+i_true = { tex = 'I', meaning = "true current, signed", unit = "A" }
+v_true = { tex = 'V', meaning = "true bus voltage", unit = "V" }
+r_nom = { tex = 'R_\mathrm{nom}', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
+r_tol = { tex = '\varepsilon', meaning = "shunt tolerance of the row, as a fraction", unit = "1" }
+r_tcr = { tex = '\alpha', meaning = "shunt TCR of the row", unit = "1/degC" }
+gserr = { tex = 'g_\mathrm{err}', meaning = "INA229 current gain error at 25 degC, as a fraction", unit = "1" }
+gs_drift = { tex = '\dot g', meaning = "INA229 current gain drift, 1/degC", unit = "1/degC" }
+vos25 = { tex = 'V_\mathrm{os}', meaning = "INA229 current-path offset at 25 degC", unit = "V" }
+vos_drift = { tex = '\dot V_\mathrm{os}', meaning = "INA229 current-path offset drift", unit = "V/degC" }
+cal_gain = { tex = 'c_\mathrm{cal}', meaning = "SHUNT_CAL register scale", unit = "1" }
+lsb_i = { tex = 'e_\mathrm{lsb,I}', meaning = "1 LSB current term added to the current error", unit = "A" }
+vos_bus = { tex = 'V_\mathrm{bus,os}', meaning = "VBUS offset at 25 degC", unit = "V" }
+vos_bus_drift = { tex = '\dot V_\mathrm{bus,os}', meaning = "VBUS offset drift", unit = "V/degC" }
+gberr = { tex = 'g_\mathrm{b}', meaning = "VBUS gain error at 25 degC, as a fraction", unit = "1" }
+gb_drift = { tex = '\dot g_\mathrm{b}', meaning = "VBUS gain drift, 1/degC", unit = "1/degC" }
+lsb_v = { tex = 'e_\mathrm{lsb,V}', meaning = "1 LSB bus-voltage term added to the bus error", unit = "V" }
+t_c = { tex = 'T_c', meaning = "shared ambient temperature", unit = "degC" }
+t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance", unit = "degC" }
+result = { tex = 'e_P', meaning = "fractional power error (positive = reads high)", unit = "1" }
+
+[equation.erj_r_worst]
+title = "ERJ-3EKF worst-case resistance at temperature (reference temperatures are caller-supplied arguments)"
+kind = "derived"
+latex = [
+  'R = R_\mathrm{ERJ}\bigl(R_0,\varepsilon,0,T,T_\mathrm{ref,tol}\bigr)\,\bigl(1 + \alpha\,(T - T_\mathrm{ref,tcr})\bigr)',
+]
+cite = "not a datasheet equation; tolerance row param.tol of the library ERJ-3EKF component.toml (DS PDF p.3 Ratings, ERJ3EK row; DS PDF p.2 code F; the 20 degC reference is the DS PDF p.4 Performance Resistance row, per that row's conditions), TCR row tcr_10r_1m (DS PDF p.4, T.C.R. test at +25 degC / +155 degC)"
+note = "The 20 degC tolerance reference is written in the library component.toml (param.tol conditions and note), not in calc.py. The 25 degC TCR reference is the start of the T.C.R. test (component.toml note, DS p.4). Both are passed to this function by the analysis (ERJ_TREF_TOL, ERJ_TREF_TCR), so the function is pure. The library ERJ-3EKF has no equation record, so this does not extend one."
+reuse_search = "find: erj ERJ-3EKF resistance tcr; no ERJ record in the library (WSK2512 records only). Called: the ERJ-3EKF calc.py resistance_worst (no record)."
+
+[equation.erj_r_worst.symbols]
+r0 = { tex = 'R_0', meaning = "nominal resistance (plain value, the ALERT_N pull-up here)", unit = "ohm" }
+tol = { tex = '\varepsilon', meaning = "tolerance row of the ERJ part, as a fraction", unit = "1" }
+tcr = { tex = '\alpha', meaning = "TCR row of the ERJ part, 1/degC", unit = "1/degC" }
+t_c = { tex = 'T', meaning = "ambient temperature", unit = "degC" }
+t_ref_tol = { tex = 'T_\mathrm{ref,tol}', meaning = "reference temperature of the tolerance row (library note: 20 degC)", unit = "degC" }
+t_ref_tcr = { tex = 'T_\mathrm{ref,tcr}', meaning = "reference temperature of the TCR row (library note: 25 degC)", unit = "degC" }
+result = { tex = 'R', meaning = "worst-case resistance at temperature", unit = "ohm" }
