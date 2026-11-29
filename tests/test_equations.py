@@ -311,7 +311,7 @@ class PinGuard(Fixture):
         self.workflow(f"{pinned[0]}.{pinned[1]}")
         self.assertEqual(self.repo().failures(), [])
         self.workflow(f"{pinned[0]}.{pinned[1] - 1}")
-        self.assertTrue(any("ci.yml: python-version" in f and "re-stamps every equation" in f for f in self.repo().failures()))
+        self.assertTrue(any("ci.yml" in f and "python-version" in f and "re-stamps every equation" in f for f in self.repo().failures()))
 
     def test_library_function_is_used_when_present(self):
         self.workflow("3.12")
@@ -719,6 +719,12 @@ class RepCases(unittest.TestCase):
     def test_differing_file_flagged(self):
         write(self.cases, '{"cases": [{"id": "x"}]}\n')
         self.assertEqual(self.rules(), {"REP-CASES"})
+
+    def test_platform_float_noise_passes_but_a_real_change_is_flagged(self):
+        self.assertTrue(cr._cases_equal(b'{"cases": [{"result": 0.1234567890123456}]}', b'{"cases": [{"result": 0.12345678901234562}]}'))
+        self.assertFalse(cr._cases_equal(b'{"cases": [{"result": 0.1234567}]}', b'{"cases": [{"result": 0.1234568}]}'))
+        self.assertFalse(cr._cases_equal(b'{"cases": [{"id": "x"}]}', b'{"cases": [{"id": "y"}]}'))
+        self.assertTrue(cr._cases_equal(b'not json', b'not json'))
 
     def test_uncommitted_file_flagged_and_unmigrated_block_allowed(self):
         self.assertEqual(self.rules(), {"REP-CASES"})

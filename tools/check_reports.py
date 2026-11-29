@@ -117,10 +117,31 @@ def run(root, zl, python=sys.executable):
                 findings.append(Finding("REP-CASES", docs + CASES, "", "analysis.py did not regenerate it"))
             elif new.is_file() and not old.is_file():
                 findings.append(Finding("REP-CASES", docs + CASES, "", "analysis.py writes it but it is not committed"))
-            elif old.is_file() and old.read_bytes() != new.read_bytes():
+            elif old.is_file() and not _cases_equal(old.read_bytes(), new.read_bytes()):
                 findings.append(Finding("REP-CASES", docs + CASES, "",
                                         f"differs from a fresh run; run python3 blocks/{name}/analysis.py and review"))
     return findings, len(names)
+
+
+def _cases_equal(old, new, rel=1e-9, abs_=1e-12):
+    """equation-cases.json holds raw floats, whose last digits differ between platforms (libm): compare the parsed
+    structure with a relative tolerance (the one the case recompute uses), everything else exactly."""
+    import json
+    import math
+
+    def same(x, y):
+        if isinstance(x, float) or isinstance(y, float):
+            return isinstance(x, (int, float)) and isinstance(y, (int, float)) and math.isclose(x, y, rel_tol=rel, abs_tol=abs_)
+        if isinstance(x, dict):
+            return isinstance(y, dict) and x.keys() == y.keys() and all(same(x[k], y[k]) for k in x)
+        if isinstance(x, list):
+            return isinstance(y, list) and len(x) == len(y) and all(same(i, j) for i, j in zip(x, y))
+        return x == y
+
+    try:
+        return same(json.loads(old), json.loads(new))
+    except ValueError:
+        return old == new
 
 
 def main(argv=None):
