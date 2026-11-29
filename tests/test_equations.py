@@ -3,6 +3,7 @@
 Needs the library's lib/equations.py ($ZENER_LIBRARY) and Python 3.12 for the hash and state tests."""
 
 import contextlib
+import inspect
 import io
 import json
 import os
@@ -153,11 +154,13 @@ class Checks(Fixture):
     def test_copy_detected_with_renamed_names(self):
         write(self.root / "blocks/B/analysis.py",
               "def mine(p, q, s):\n    return (p * q + s) / (p + q + s) + (p - q) * s\n")
+        write(self.root / "blocks/B/inline-baseline.toml", "count = 99\n")
         f = self.repo().failures()
         self.assertTrue(any("blocks/B/analysis.py:1" in x and "copy of registered equation B.total" in x for x in f), f)
 
     def test_copy_of_library_equation_detected_and_unrelated_not(self):
         write(self.root / "blocks/B/analysis.py", "def other(a, b):\n    return a ** 2 + b * 3 - a / (b + 7) + math.sqrt(a)\n")
+        write(self.root / "blocks/B/inline-baseline.toml", "count = 7\n")
         self.assertEqual(self.repo().failures(), [])
 
     def test_missing_reuse_search_flagged(self):
@@ -227,6 +230,224 @@ class Checks(Fixture):
         lines = [x for x in out.splitlines() if not x.startswith("WARN")]
         self.assertEqual((rc, lines), (0, ["PASS equations: 0 of 2 checked (0 FIX_FIRST); library: 0 of 1"]))
 
+INL_PY = '''import math
+
+
+def f(a, b):
+    x = a * b + 1
+    print(f"{a * 2}", a / 3)
+    y = mv(a * 1e3)
+    plt.text(0, a - b, "t" + str(a))
+    summ("k", str(a * 5), a + b, a * 2, 3, 4, "stat")
+    return "pre " + str(x), y
+'''
+
+
+class InlineRatchet(Fixture):
+    """tools/equations.py inline and the inline check of `check`: count 4 in INL_PY (x line 2, summ numeric arguments 2)."""
+
+    def setUp(self):
+        super().setUp()
+        self.py = write(self.root / "blocks/B/analysis.py", INL_PY)
+        self.base = self.root / "blocks/B/inline-baseline.toml"
+        write(self.base, "count = 4\n")
+
+    def inline(self, *a):
+        return quiet(["--root", str(self.root), "--zl", str(self.zl), "inline", *a])
+
+    def test_scan_counts_and_excludes_presentation_arguments(self):
+        count, lines = eqt.inline_scan(self.py)
+        self.assertEqual((count, [n for n, _ in lines]), (4, [5, 9]))
+
+    def test_passes_at_baseline_and_shows_both_numbers(self):
+        r = self.repo()
+        self.assertEqual(r.failures(), [])
+        self.assertTrue(r.count_line().endswith("; inline: B 4/4"))
+
+    def test_fails_above_baseline_and_below_passes(self):
+        write(self.base, "count = 3\n")
+        self.assertTrue(any("inline arithmetic count 4 > baseline 3" in f and "--update" in f for f in self.repo().failures()))
+        write(self.base, "count = 9\n")
+        self.assertEqual(self.repo().failures(), [])
+        self.py.write_text(INL_PY + "    z = a ** 2\n")      # one more node than the baseline of 4
+        write(self.base, "count = 4\n")
+        self.assertEqual(eqt.inline_scan(self.py)[0], 5)
+        self.assertTrue(any("count 5 > baseline 4" in f for f in self.repo().failures()))
+
+    def test_missing_baseline_fails(self):
+        self.base.unlink()
+        self.assertTrue(any("inline-baseline.toml" in f for f in self.repo().failures()))
+
+    def test_update_is_deterministic(self):
+        write(self.base, "count = 99\n")
+        rc, out = self.inline("B", "--update")
+        first = self.base.read_bytes()
+        rc2, out2 = self.inline("B", "--update")
+        self.assertEqual((rc, rc2, first, self.base.read_bytes()), (0, 0, b"count = 4\n", b"count = 4\n"))
+        self.assertEqual(out.replace("99", "4"), out2.replace("99", "4"))
+
+    def test_listing_is_deterministic_and_capped(self):
+        self.py.write_text("def g(a):\n" + "".join(f"    v{i} = a * {i + 2}\n" for i in range(25)))
+        rc, out = self.inline("B")
+        rc2, out2 = self.inline("B")
+        lines = out.splitlines()
+        self.assertEqual((rc, out), (0, out2))
+        self.assertEqual(lines[0], "inline B: count 25, baseline 4")
+        self.assertEqual(lines[1], "blocks/B/analysis.py:2:     v0 = a * 2".replace(":     ", ": "))
+        self.assertEqual((len(lines), lines[-1]), (22, "... 5 more lines"))
+
+    def test_unknown_block_is_usage_error(self):
+        self.assertEqual(self.inline("Nope")[0], 2)
+
+
+class PinGuard(Fixture):
+    def workflow(self, version):
+        write(self.root / ".github/workflows/ci.yml", f'jobs:\n  a:\n    steps:\n      - with:\n          python-version: "{version}"\n')
+
+    def test_other_minor_version_fails_and_pinned_passes(self):
+        pinned = getattr(LIB, "PINNED_PYTHON", None)
+        if not pinned:
+            self.skipTest("library has no PINNED_PYTHON")
+        self.workflow(f"{pinned[0]}.{pinned[1]}")
+        self.assertEqual(self.repo().failures(), [])
+        self.workflow(f"{pinned[0]}.{pinned[1] - 1}")
+        self.assertTrue(any("ci.yml: python-version" in f and "re-stamps every equation" in f for f in self.repo().failures()))
+
+    def test_library_function_is_used_when_present(self):
+        self.workflow("3.12")
+        with mock.patch.object(LIB, "PINNED_PYTHON", (3, 12), create=True), \
+                mock.patch.object(LIB, "pin_matches_ci", lambda root: [f"{Path(root).name}: lib says no"], create=True):
+            self.assertIn(f"ci: {self.root.name}: lib says no", self.repo().failures())
+
+
+class NewBlock(unittest.TestCase):
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.root = Path(self._t.name)
+
+    def tearDown(self):
+        self._t.cleanup()
+
+    def run_nb(self, name="Blk"):
+        return quiet(["--root", str(self.root), "new-block", name])
+
+    def test_scaffold_shape(self):
+        rc, _ = self.run_nb()
+        d = self.root / "blocks/Blk"
+        py = (d / "equations.py").read_text()
+        self.assertEqual(rc, 0)
+        compile(py, "equations.py", "exec")
+        self.assertIn('spec_from_file_location("blk_equations"', py)
+        self.assertNotIn("\nimport equations", py)
+        self.assertTrue((d / "equations.toml").read_text().startswith("# Records of blocks/Blk/equations.py"))
+        self.assertTrue(all(ln.startswith("#") for ln in (d / "equations.toml").read_text().splitlines()))
+        self.assertEqual((d / "inline-baseline.toml").read_text(), "count = 0\n")
+
+    def test_refuses_when_a_file_exists_and_writes_nothing(self):
+        write(self.root / "blocks/Blk/equations.toml", "keep\n")
+        rc, out = self.run_nb()
+        self.assertEqual(rc, 1)
+        self.assertIn("refused", out)
+        self.assertEqual(sorted(p.name for p in (self.root / "blocks/Blk").iterdir()), ["equations.toml"])
+        self.assertEqual((self.root / "blocks/Blk/equations.toml").read_text(), "keep\n")
+
+    def test_bad_name(self):
+        self.assertEqual(self.run_nb("../x")[0], 2)
+
+    @unittest.skipIf(LIB is None, "library lib/equations.py not found (set ZENER_LIBRARY)")
+    def test_scaffolded_block_passes_check(self):
+        t = Path(self._t.name)
+        zl = t / "zl"
+        write(zl / "components/Mfr/Part/calc.py", LIB_PY)
+        write(zl / "components/Mfr/Part/equations.toml", rec("double", "Double", "y = 2x", ["x"]))
+        self.run_nb()
+        rc, out = quiet(["--root", str(self.root), "--zl", str(zl), "check"])
+        self.assertEqual((rc, out.splitlines()[-1].split(";")[0]), (0, "PASS equations: 0 of 0 checked (0 FIX_FIRST)"))
+
+
+@unittest.skipIf(LIB is None, "library lib/equations.py not found (set ZENER_LIBRARY)")
+class Delegation(Fixture):
+    def run_cmd(self, *argv):
+        return quiet(["--root", str(self.root), "--zl", str(self.zl), *argv])
+
+    def test_one_line_refusal_when_library_lacks_the_function(self):
+        for name, argv in (("scaffold_record", ["new", "B.total"]), ("lint_equation", ["lint"]), ("dossier", ["dossier"]),
+                           ("probe", ["probe", "B.total", "a=1"])):
+            with mock.patch.object(LIB, name, None, create=True):
+                rc, out = self.run_cmd(*argv)
+            self.assertEqual((rc, out), (2, f"needs a library release with lib.equations.{name} (pinned: unknown)\n"))
+
+    def test_refusal_names_the_pinned_version(self):
+        write(self.root / "analysis/_zl.py", 'ZL_VERSION = "v9.9.9"\n')
+        with mock.patch.object(LIB, "probe", None, create=True):
+            self.assertEqual(self.run_cmd("probe", "B.total")[1],
+                             "needs a library release with lib.equations.probe (pinned: v9.9.9)\n")
+
+    def test_new_appends_the_library_skeleton_and_refuses_a_second_time(self):
+        write(self.root / "blocks/B/equations.py", BLOCK_PY + "\n\ndef extra(x):\n    return 3 * x + 1\n")
+        seen = []
+
+        def scaffold(calc_module, fn, eqs=()):
+            seen.append((Path(calc_module).name, fn, len(eqs)))
+            return f"[equation.{fn}]\ntitle = \"TODO\"\n"
+        with mock.patch.object(LIB, "scaffold_record", scaffold, create=True):
+            rc, _ = self.run_cmd("new", "B.extra")
+            rc2, out2 = self.run_cmd("new", "B.extra")
+            rc3, _ = self.run_cmd("new", "nothere", "--home", "block:B")
+        toml = (self.root / "blocks/B/equations.toml").read_text()
+        self.assertEqual((rc, rc2, rc3, seen), (0, 1, 1, [("equations.py", "extra", 2 + 1)]))
+        self.assertTrue(toml.endswith('[equation.extra]\ntitle = "TODO"\n'))
+        self.assertEqual(toml.count("[equation.extra]"), 1)
+        self.assertIn("refused", out2)
+
+    def test_lint_dossier_probe_delegate(self):
+        with mock.patch.object(LIB, "lint_equation", lambda e, by_id=None: ["B.total: title: bad"] if e.id == "B.total" else [], create=True), \
+                mock.patch.object(LIB, "dossier", lambda eqs, by_id=None: "dossier of " + ",".join(e.id for e in eqs), create=True), \
+                mock.patch.object(LIB, "probe", lambda eq, **kw: kw["a"] * 2, create=True):
+            self.assertEqual(self.run_cmd("lint", "B")[0], 1)
+            self.assertEqual(self.run_cmd("lint", "eq.divider.ratio")[0], 0)
+            rc, out = self.run_cmd("lint")
+            self.assertEqual((rc, out.splitlines()[0], out.splitlines()[1]), (1, "FAIL lint: 2 equations, 1 problems", "  B.total: title: bad"))
+            self.assertEqual(self.run_cmd("dossier", "B"), (0, "dossier of B.total\n"))
+            self.assertEqual(self.run_cmd("dossier"), (0, "dossier of eq.divider.ratio,B.total\n"))
+            self.assertEqual(self.run_cmd("probe", "B.total", "a=4"), (0, "8\n"))
+            self.assertEqual(self.run_cmd("lint", "Nope")[0], 2)
+
+    @unittest.skipUnless(PINNED, "stamping needs Python 3.12")
+    def test_stamp_refuses_an_equation_with_lint_findings(self):
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(LIB, "lint_equation", lambda e, by_id=None: ["x: unit: bad"] if e.id == "B.total" else [], create=True):
+            rc, out = self.run_cmd("stamp", "--who", "tester", "B.total")
+            rc2, _ = self.run_cmd("stamp", "--who", "tester", "eq.divider.ratio")
+        self.assertEqual((rc, rc2), (1, 0))
+        self.assertIn("has lint findings", out)
+        self.assertNotIn("verified", (self.root / "blocks/B/equations.toml").read_text())
+
+
+# The library functions this repo calls, as called here; compared with the library in use (a bump that changes one fails).
+LIB_SIGNATURES = {
+    "scaffold_record": "(calc_module, fn, eqs=())",
+    "lint_equation": "(eq, by_id=None)",
+    "dossier": "(eqs, by_id=None)",
+    "probe": "(eq, **kwargs)",
+    "pin_matches_ci": "(root)",
+}
+
+
+@unittest.skipIf(LIB is None, "library lib/equations.py not found (set ZENER_LIBRARY)")
+class LibraryContract(unittest.TestCase):
+    def test_called_signatures_match_the_library_in_use(self):
+        present = {n: s for n, s in LIB_SIGNATURES.items() if callable(getattr(LIB, n, None))}
+        if not present:
+            self.skipTest("library has none of the delegated functions yet")
+        for name, sig in present.items():
+            self.assertEqual(str(inspect.signature(getattr(LIB, name))), sig, f"lib.equations.{name} changed: update tools/equations.py")
+        if hasattr(LIB, "HASH_INCLUDES_PRIVATE"):
+            self.assertIsInstance(LIB.HASH_INCLUDES_PRIVATE, bool)
+        if hasattr(LIB, "PINNED_PYTHON"):
+            self.assertEqual(len(LIB.PINNED_PYTHON), 2)
+
 
 PRIV_PY = '''def _core(a, b):
     """Helper."""
@@ -251,6 +472,16 @@ class Private(Fixture):
         self.assertEqual(r.failures(), [])
         self.assertEqual(sorted(e.id for e in r.own), ["B.total", "eq.divider.ratio"])
         self.assertEqual(r.by_id["B.total"].calls, [])
+
+    def test_private_hash_extension_only_when_the_library_does_not_include_it(self):
+        lib_hash = {e.id: e.hash for e in LIB.load(self.root / "blocks/B/equations.toml", self.root / "blocks/B/equations.py", "B")}
+        mine = {}
+        for flag in (True, False):
+            with mock.patch.object(LIB, "HASH_INCLUDES_PRIVATE", flag, create=True):
+                mine[flag] = {e.id: e.hash for e in self.repo().own}
+        self.assertEqual(mine[True]["B.total"], lib_hash["B.total"])          # library hash used as is
+        self.assertNotEqual(mine[False]["B.total"], lib_hash["B.total"])      # extended with the helper's AST
+        self.assertEqual(mine[True]["eq.divider.ratio"], mine[False]["eq.divider.ratio"])   # no helper: identical
 
     @unittest.skipUnless(PINNED, "hashes are valid on Python 3.12 only")
     def test_helper_edit_stales_the_caller_and_comment_does_not(self):

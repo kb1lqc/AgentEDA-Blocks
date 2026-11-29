@@ -352,6 +352,8 @@ m = { tex = 'm', meaning = "number of log-spaced steps after the ramp", unit = "
 [equation.run_case.constants]
 post_ramp_span = { value = 1000000.0, unit = "1", basis = "the post-ramp times span six decades after the ramp end (1 us to 1 s)" }
 post_ramp_start = { value = 1e-06, unit = "s", basis = "first post-ramp time offset after the ramp end" }
+n_ramp_steps = { value = 200, unit = "1", basis = "default number n of equal time steps over the ramp in the superposition (algorithm resolution; the caller may pass another n)" }
+n_post_ramp_points = { value = 200, unit = "1", basis = "default number m of log-spaced post-ramp times (1 us to 1 s) in the superposition (algorithm resolution; the caller may pass another m)" }
 
 [equation.evaluate]
 title = "One turn-on case: peak Tj, equivalent SOA current against the curves, and pass flags (ESTIMATE)"
@@ -591,6 +593,9 @@ cite = "not a datasheet equation; thresholds v_uvlor, v_uvlof, v_ovr, v_ovf and 
 note = "The trip is monotonic in each corner variable, so the extremes over the corner product are the bounds. The resistors may be numpy arrays (candidates); then each result is an array. The thresholds are (min, max) pairs."
 reuse_search = "find: trip window corners divider threshold resistor tolerance; none found. Composes trip_vin of this module."
 
+[equation.windows.constants]
+n_ladder_resistors = { value = 3, unit = "1", basis = "number of ladder resistors R1..R3, each taken at f_lo and f_hi (the corner product repeats over three)" }
+
 [equation.windows.symbols]
 r1 = { tex = 'R_1', meaning = "ladder resistor from the bus to EN/UVLO (r_top)", unit = "ohm" }
 r2 = { tex = 'R_2', meaning = "ladder resistor from EN/UVLO to OV (r_mid)", unit = "ohm" }
@@ -617,6 +622,9 @@ latex = [
 ]
 cite = "not a datasheet equation; leakage i_en, i_ov of the TPS48000-Q1 rows (DS p.6, used at both signs); resistor factors from the ERJ-3EKF rows as the caller supplies them"
 reuse_search = "find: pin voltage divider corners dissipation top resistor bus; none found. Composes nodes of this module."
+
+[equation.pin_voltages.constants]
+n_ladder_resistors = { value = 3, unit = "1", basis = "number of ladder resistors R1..R3, each taken at f_lo and f_hi (the corner product repeats over three)" }
 
 [equation.pin_voltages.symbols]
 vbus = { tex = 'V_\mathrm{bus}', meaning = "bus voltage", unit = "V" }

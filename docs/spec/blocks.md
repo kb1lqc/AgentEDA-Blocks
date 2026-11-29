@@ -12,6 +12,8 @@ blocks/<Block>/                   one package per block (`pcb new package blocks
   spec.md                         purpose, operating conditions, ports, configs with valid ranges, part table with
                                   basis, worst-case results, interfaces, limits and why, open items
   analysis.py                     parameterised worst-case analysis
+  equations.py, equations.toml    equations unique to the block and their records (docs/spec/equations.md)
+  inline-baseline.toml            `count = N`: ceiling of inline arithmetic in analysis.py (ratchet)
   topology.toml                   the circuit the analysis assumes, its design values and outputs ("Binding")
 benches/<Block>/bench.zen         bench board: declared nets with voltages, one instance with reference configs,
                                   Board(path="eda"); imports the block by full URL (resolved locally)
@@ -111,3 +113,5 @@ Tests: `tests/test_bind.py` (every bound block's preconditions, part rules and o
 
 ## Block spec and report contents
 The spec and the worst-case report are the single source for every schematic number. They state, per block: input and output voltage ranges, rail voltages and tolerances, design maximum current, worst-case full-scale and low-end error, scaling (A/V, A/count, V/count, LSB), headroom to ADC or rating limits, dissipation vs rating, and the reason for each hard limit. Missing values are produced by the analysis before annotation. Report format: `analysis-report.md`.
+
+Equations. Every number the analysis reports or judges comes from a registered equation (`blocks/<Block>/equations.py` and `equations.toml`, or a topic or library equation) or a declared `[[not_equation]]` selection; a new block starts with `python3 tools/equations.py new-block <Block>`. `tools/equations.py check` ends the equations part of the `verify` PASS line with `inline: <Block> <count>/<baseline>` per block, and fails when a count exceeds its baseline. The report does not copy equation text or stamps; the review page does (`equations.py page`).

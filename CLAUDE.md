@@ -14,7 +14,13 @@ Pointers: layout, ports, versioning, reuse `docs/spec/blocks.md`; report format 
 - `../diodecomputer`: in-progress working copy for library changes, released by tag, then picked up here; never for reported results.
 - `ZL_VERSION` must be a release containing `docs/briefs` and `docs/spec`; bump with the deps. Versions are tool-managed (`pcb sync`, `pcb add`). `tools/check_env.py` enforces pcb-version, no nested `[workspace]`, clean tagged checkout, dep tags at or before `ZL_VERSION`.
 
+## Equations
+- Equations first, for every block: a reported calculation is a registered equation (pure function in `blocks/<Block>/equations.py` or `equations/<topic>.py` plus its record) called by `analysis.py`, or a declared `[[not_equation]]` selection. No new inline arithmetic: `inline-baseline.toml` is a ratchet.
+- Commands (`python3 tools/equations.py`): `new-block <Block>`, `find`, `new <id>`, `lint`, `check`, `dossier`, `probe <id> k=v`, `inline <Block> [--update]`, `index`, `page`. `new`, `lint`, `dossier`, `probe` need a library release with them (the command prints one line and exits 2 until `ZL_VERSION` has it).
+- Agents never stamp. Stamps are human, on Python 3.12, in a separate review PR; never write a `verified` value.
+- Procedure and gates: `docs/briefs/equations-block.md`; contract: `docs/spec/equations.md`; library side: its `docs/briefs/equations.md` (in the library release that has it).
+
 ## After every change
-From the repo root: `pcb sync` (if imports changed; a hook runs `pcb fmt` on edited `.zen`), the affected `python3 blocks/<Block>/analysis.py`, then `python3 tools/verify.py [bench]` (env, builds with one logged retry, reports, sync): one PASS line or the first 5 failures, log path. Schematic gates: `python3 tools/verify.py --schematic <bench>`. Report every UNVERIFIED, waiver, open item.
+From the repo root: `pcb sync` (if imports changed; a hook runs `pcb fmt` on edited `.zen`), the affected `python3 blocks/<Block>/analysis.py`, `python3 tools/equations.py check`, then `python3 tools/verify.py [bench]` (env, builds with one logged retry, reports, sync): one PASS line or the first 5 failures, log path. Schematic gates: `python3 tools/verify.py --schematic <bench>`. Report every UNVERIFIED, waiver, open item.
 
 Before any commit touching `.zen`, `pcb.toml`, `eda/*.kicad_sch` or a schematic PDF, `check_sync.sh` must print `IN SYNC`; the pre-commit hook enforces it; never `--no-verify`.

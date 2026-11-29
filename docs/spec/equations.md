@@ -45,6 +45,7 @@ Non-trivial numeric literals (anything but small integers and 0.5) are listed on
 - `cite`: datasheet page and equation or figure (`datasheet`); `"not a datasheet equation"`, optionally `; <where the inputs come from>` (`derived`); `extends =
   "<id>"` when a derived equation modifies another (then the page shows both with changed terms highlighted).
 - `constants`: optional `name = { value, unit, basis }` for fixed named constants inside the function.
+- `unit_scale`: optional list of the numeric literals in the function that are unit conversions (1e3, 1e-6, 100); they need no `constants` entry. Valid after the next library release (the library reader and `lint` know it).
 - `reuse_search`: required on a new record: the terms searched and the ids considered (`"none found"` allowed with the
   terms). `note`: display only (⚠ when it says "estimate", "assumed", "read as"). `verified`: written only by `stamp`.
 The docstring stays prose for humans and does not restate the record's numbers.
@@ -53,7 +54,7 @@ The docstring stays prose for humans and does not restate the record's numbers.
 Hash: SHA-256 of `json.dumps(record without verified, sort_keys=True, separators=(",", ":"))`, `\n`, `ast.dump` of
 the dedented function without its docstring (comments, formatting and docstring edits do not stale it). `ast.dump` differs between Python versions, so hashes and stamps are valid only on the pinned minor version (3.12, the CI version); on another version states read UNKNOWN and `stamp` refuses. When the function calls private helpers (names starting `_`, transitively, same module) the hash is SHA-256 of the hash above
 (hex), then for each helper in name order a `\n`, the helper's name, a `\n` and the `ast.dump` of its dedented body without
-its docstring (computed by `tools/equations.py`; the library hash is unchanged for an equation without helpers). Other callees are not hashed; the page lists `calls` with
+its docstring (rule of the library once its release sets `HASH_INCLUDES_PRIVATE = True`: the library hash already includes the helpers and this tool adds nothing; with an older library this tool computes the extension itself; the hash of an equation without helpers is the same either way). Other callees are not hashed; the page lists `calls` with
 their states. Stamp: `verified = "human:<github-login> <YYYY-MM-DD> equation-review <id> hash <hash[:12]>"`, written by
 `python3 tools/equations.py stamp <id> ...`, run by the person, refused when `CLAUDECODE` is set, when the state is
 `FIX_FIRST` or already `HUMAN_VERIFIED` (NEW, STALE and MACHINE_ONLY may be stamped). CI: a new or changed human stamp names the PR author; component PRs carry no stamps, the
@@ -83,7 +84,39 @@ number is the function's, not the analysis script's claim.
 5. Copy detection: no function in `analysis.py` or a block module whose body is AST-identical (names normalised) to a
    registered equation, in this repo or the pinned library (warning on a near copy is a later option).
 6. Stamps: syntax, id, recomputable hash, author rule in CI.
-Count line: `equations: k of n checked (m FIX_FIRST); library: k of n`. The verdict does not require human stamps (as the library).
+Count line: `equations: k of n checked (m FIX_FIRST); library: k of n; inline: <Block> <count>/<baseline>, ...` (the inline part appears for each block with an `analysis.py`; an inline or pin failure counts in `m`). The verdict does not require human stamps (as the library).
+
+## Commands (`python3 tools/equations.py`)
+| Command | Does | Needs |
+|---|---|---|
+| `new-block <Block>` | scaffold `blocks/<Block>/equations.py` (contract docstring and the by-path loader for `analysis.py`: unique module name `<block>_equations`, never a bare `import equations`), `equations.toml` (header comment only) and `inline-baseline.toml` (`count = 0`); refuses and writes nothing when any exists | this repo |
+| `inline [<Block>] [--update]` | print the inline arithmetic count, the baseline and the first 20 lines (`file:line: source`, in line order); `--update` rewrites the baseline | this repo |
+| `check [--log FILE]` | machine checks 1-6, the inline ratchet and the pin guard; one count line or the first 5 failures | this repo |
+| `find`, `index`, `page`, `stamp` | as above and below | this repo |
+| `new <id> [--home topic:<name>\|block:<Block>]` | append a TODO skeleton record for a function already written in the matching `.py` (`lib.equations.scaffold_record(calc_module, fn, eqs)`, given the `.py` path); the skeleton writes `kind = "TODO"` and never defaults to `datasheet`, so `check` and `lint` flag it until filled; refuses an existing record | next library release |
+| `lint [<Block>\|<topic>\|<id>]` | record quality (`lib.equations.lint_equation(eq, by_id)`); `stamp` refuses an equation that has lint findings | next library release |
+| `dossier [<Block>\|<topic>\|<id>] [--out FILE]` | per-equation reviewer dossier (`lib.equations.dossier(eqs, by_id)`, one call over the selection) | next library release |
+| `probe <id> k=v ...` | evaluate an equation at the given arguments (`lib.equations.probe(eq, **kwargs)`) | next library release |
+
+`new`, `lint`, `dossier` and `probe` delegate to the library function named above when the pinned library has it; otherwise
+they print exactly `needs a library release with lib.equations.<name> (pinned: <ZL_VERSION>)` and exit 2. This repo does
+not reimplement them. `pin_matches_ci(root)` is used by the pin guard when present. `tests/test_equations.py` records the called signatures and fails when a library bump changes one. NOT implemented anywhere yet: a `basis`
+source-class field on records (datasheet, design choice, derived input).
+
+## Inline arithmetic baseline
+`blocks/<Block>/inline-baseline.toml` holds `count = N` (no timestamps). The count is the number of arithmetic `BinOp`
+nodes (`+ - * / ** // %`) in `blocks/<Block>/analysis.py`, not counting: any node inside an f-string; any node with a
+string literal operand (text or path building: `"| " + x`, `REPO / "benches"`); any node inside the arguments of a call
+to a presentation helper (`PRESENTATION_CALLS` in `tools/equations.py`: formatting, tables, printing, plotting; for `summ`
+only its text arguments). `check` fails when the count exceeds the baseline and prints `inline: <Block> <count>/<baseline>`
+on its summary line; a lower count passes (lower the baseline with `inline <Block> --update`). A new block
+starts at 0. Raising a baseline (`--update` above the old count) needs a justification in the PR. The ratchet bounds new
+inline arithmetic; it does not prove the existing arithmetic is outside an equation (check 4 and review do).
+
+## Pin guard
+`check` fails when a `python-version` in `.github/workflows/*.yml` is not the library's `PINNED_PYTHON` (3.12):
+`<file>: python-version X.Y is not the pinned 3.12: moving CI Python re-stamps every equation`. The library's
+`pin_matches_ci` replaces the local comparison when the pinned library has it.
 
 ## Reuse
 - `python3 tools/equations.py index` writes `docs/EQUATIONS.md` (generated, never hand-edited): id, title, kind, result

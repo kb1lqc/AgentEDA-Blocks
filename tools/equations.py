@@ -7,6 +7,12 @@ Usage (repo root; `--root R` and `--zl DIR` go before the command):
   python3 tools/equations.py index [--out FILE]          write docs/EQUATIONS.md (generated, never hand-edited)
   python3 tools/equations.py page [<Block> ...] --out-dir DIR   review page DIR/<Block>.html + .md (writes only those)
   python3 tools/equations.py stamp [--who LOGIN] <id | prefix:fn> ...   a PERSON writes `verified` (never an agent)
+  python3 tools/equations.py inline [<Block>] [--update]  inline-arithmetic count vs blocks/<Block>/inline-baseline.toml; lists the first 20 lines
+  python3 tools/equations.py new-block <Block>           scaffold blocks/<Block>/{equations.py,equations.toml,inline-baseline.toml}
+  python3 tools/equations.py new <id> [--home topic:<name>|block:<Block>]   TODO record for a function already written (needs a library release)
+  python3 tools/equations.py lint [<Block> | <id>]       record quality lint (needs a library release)
+  python3 tools/equations.py dossier [<Block> | <id>] [--out FILE]   per-equation reviewer dossier (needs a library release)
+  python3 tools/equations.py probe <id> k=v ...          evaluate an equation at the given arguments (needs a library release)
 Homes here: equations/<topic>.py + .toml (ids eq.<topic>.<fn>) and blocks/<Block>/equations.py + .toml (ids <Block>.<fn>).
 Library equations (ids <Part>.<fn>) are read through the library's own loader and are never stamped here.
 Cases: benches/<Block>/docs/design-analysis/equation-cases.json, written by analysis/_eq.py.
@@ -37,6 +43,18 @@ MIN_NODES = 8        # a function body smaller than this many AST nodes is too s
 RTOL = 1e-9
 CASES_REL = "docs/design-analysis/equation-cases.json"
 INDEX_REL = "docs/EQUATIONS.md"
+# Presentation helpers of the analysis scripts: arithmetic in their arguments is formatting or plotting, not a result
+# (docs/spec/equations.md, "Inline arithmetic baseline"). One constant; `summ` is partial: only its text arguments
+# (label, stat) are skipped, its numeric arguments count.
+PRESENTATION_CALLS = frozenset({
+    "mv", "pct", "mw", "mdtable", "fmt_ohm", "status", "est_status", "elem_status", "print", "savefig", "save",
+    "style_axes", "plot", "annotate", "text", "set_title", "set_xlabel", "set_ylabel", "set_xlim", "set_ylim", "suptitle",
+    "bar", "barh", "fill_between", "axhline", "axvline", "legend", "write_report", "write_text", "stack_md"})
+PRESENTATION_TEXT_ARGS = {"summ": ({1, 6}, {"label", "stat"})}      # call name -> (positional indexes, keyword names)
+INLINE_OPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.FloorDiv, ast.Mod)
+INLINE_SHOWN = 20
+BASELINE = "inline-baseline.toml"
+BLOCK_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 KATEX = Path(__file__).resolve().parent / "vendor" / "katex" / "katex.min.js"   # KaTeX 0.16.9, inlined, MathML output
 TEX_RUN = re.compile(r'(?:<pre class="tex">.*?</pre>\s*)+', re.S)
 TEX_PRE = re.compile(r'<pre class="tex">(.*?)</pre>', re.S)
@@ -193,6 +211,123 @@ def _exec_module(path):
     return mod
 
 
+# ---------------------------------------------------------------- inline arithmetic ratchet, block scaffold, pin guard
+
+class _Inline(ast.NodeVisitor):
+    """Arithmetic BinOp nodes outside f-strings and outside the arguments of presentation-helper calls."""
+
+    def __init__(self):
+        self.lines = []
+
+    def visit_JoinedStr(self, node):
+        pass
+
+    def visit_Call(self, node):
+        f = node.func
+        name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+        self.visit(f)
+        if name in PRESENTATION_CALLS:
+            return
+        idx, kws = PRESENTATION_TEXT_ARGS.get(name, (set(), set()))
+        for i, a in enumerate(node.args):
+            if i not in idx:
+                self.visit(a)
+        for kw in node.keywords:
+            if kw.arg not in kws:
+                self.visit(kw.value)
+
+    @staticmethod
+    def _text(n):
+        return isinstance(n, ast.JoinedStr) or (isinstance(n, ast.Constant) and isinstance(n.value, str))
+
+    def visit_BinOp(self, node):
+        # an operand that is a string literal makes it text or path building (`"| " + x`, `REPO / "benches"`), not arithmetic
+        if isinstance(node.op, INLINE_OPS) and not (self._text(node.left) or self._text(node.right)):
+            self.lines.append(node.lineno)
+        self.generic_visit(node)
+
+
+def inline_scan(py):
+    """(count, [(line, source)] one entry per line in line order) of the inline arithmetic in an analysis file."""
+    text = Path(py).read_text(encoding="utf-8")
+    v = _Inline()
+    v.visit(ast.parse(text))
+    src = text.splitlines()
+    return len(v.lines), [(n, src[n - 1].strip()) for n in sorted(set(v.lines))]
+
+
+def read_baseline(path):
+    """The `count` of an inline-baseline.toml, or None when the file is missing or malformed."""
+    try:
+        c = tomllib.loads(Path(path).read_text(encoding="utf-8")).get("count")
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    return c if isinstance(c, int) and not isinstance(c, bool) and c >= 0 else None
+
+
+def pinned_python_findings(root, pinned):
+    """Messages for each .github/workflows/*.yml `python-version` that is not the pinned minor version."""
+    out = []
+    wf = Path(root) / ".github" / "workflows"
+    for f in sorted(list(wf.glob("*.yml")) + list(wf.glob("*.yaml"))):
+        for m in re.finditer(r"python-version:\s*['\"]?(\d+)\.(\d+)", f.read_text(encoding="utf-8")):
+            if (int(m.group(1)), int(m.group(2))) != tuple(pinned):
+                out.append(f"{f.relative_to(root).as_posix()}: python-version {m.group(1)}.{m.group(2)} is not the pinned "
+                           f"{pinned[0]}.{pinned[1]}: moving CI Python re-stamps every equation")
+    return out
+
+
+def zl_version(root):
+    """ZL_VERSION as written in analysis/_zl.py (read, not imported)."""
+    try:
+        m = re.search(r'^ZL_VERSION\s*=\s*"([^"]*)"', (Path(root) / "analysis" / "_zl.py").read_text(encoding="utf-8"), re.M)
+    except OSError:
+        m = None
+    return m.group(1) if m else "unknown"
+
+
+NEW_BLOCK_PY = '''"""Equations unique to the {block} block (docs/spec/equations.md, block home; records in equations.toml beside this file).
+
+Contract: pure functions, plain floats in SI units (temperatures in degC), no globals, no I/O, no module constants except
+`math`; datasheet values, design values and assumptions arrive as arguments. Names starting `_` are private helpers of a
+public equation of this module and need no record. One result per function. Run `python3 tools/equations.py find <terms>`
+before writing a function; add its record with `python3 tools/equations.py new {block}.<fn>`. Library part equations are
+loaded by path from the library's calc.py and called, never copied.
+
+Load this module from blocks/{block}/analysis.py by path under a unique module name; a bare `import equations` resolves to
+another block's module:
+
+    import importlib.util as _ilu
+    _spec = _ilu.spec_from_file_location("{mod}_equations", REPO / "blocks" / "{block}" / "equations.py")
+    {mod}_eq = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module({mod}_eq)
+"""
+
+import math  # noqa: F401
+'''
+NEW_BLOCK_TOML = (
+    "# Records of blocks/{block}/equations.py (docs/spec/equations.md). One [equation.<fn>] per public function; add each\n"
+    "# with `python3 tools/equations.py new {block}.<fn>`. `verified` is written only by `tools/equations.py stamp`, run by a person.\n"
+    "# Design selections judged without a formula: [[not_equation]] with key and reason.\n")
+
+
+def new_block(root, block):
+    """Scaffold blocks/<Block>/equations.py, equations.toml and inline-baseline.toml; (rc, message). Writes nothing when a file exists."""
+    if not BLOCK_NAME.match(block):
+        return 2, f"bad block name '{block}'"
+    d = Path(root) / "blocks" / block
+    files = {"equations.py": NEW_BLOCK_PY.format(block=block, mod=block.lower()),
+             "equations.toml": NEW_BLOCK_TOML.format(block=block),
+             BASELINE: "count = 0\n"}
+    exist = [n for n in files if (d / n).exists()]
+    if exist:
+        return 1, "refused: exists: " + ", ".join(f"blocks/{block}/{n}" for n in exist)
+    d.mkdir(parents=True, exist_ok=True)
+    for n, text in files.items():
+        (d / n).write_text(text, encoding="utf-8")
+    return 0, f"wrote blocks/{block}/: " + ", ".join(files)
+
+
 # ---------------------------------------------------------------- the repo
 
 class Repo:
@@ -210,6 +345,7 @@ class Repo:
         self.account, self.values = {}, {}
         self.not_migrated = []
         self.exempt = {}               # block -> [{"key", "reason"}] declared `[[not_equation]]` exemptions
+        self.inline = {}               # block -> (count, baseline) of blocks with an analysis.py
         self._mods = {}
         self.by_id = {}
         self.load()
@@ -274,6 +410,8 @@ class Repo:
         self.by_id = {e.id: e for e in self.own + self.lib}
         self.check_cases(benches)
         self.check_copies()
+        self.check_inline()
+        self.check_pin()
 
     # ---- private helpers (docs/spec/equations.md, Function contract)
     def apply_private(self, prefix, py, eqs):
@@ -299,10 +437,11 @@ class Repo:
                         todo.append(c)
             eq.private_src = [(n, funcs[n][1], textwrap.dedent(funcs[n][2])) for n in sorted(seen)]
             used |= seen
-            if seen:
+            if seen and not getattr(lib, "HASH_INCLUDES_PRIVATE", False):    # the library hash already covers helpers
                 text = eq.hash + "".join(f"\n{n}\n{lib.function_dump(src)}" for n, _, src in eq.private_src)
                 eq.hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
                 eq.state = lib._state(eq)
+            if seen:
                 eq.calls = [c for c in eq.calls if not c.startswith("_")]
         for n in sorted(used):      # helpers no public equation calls (loaders) are not part of any tick
             for msg in self.private_problems(prefix, tree, funcs[n][0]):
@@ -496,6 +635,34 @@ class Repo:
                     self.findings.append(Finding(f"{rel}:{node.lineno}", f"function '{node.name}' is a copy of registered "
                                                  f"equation {hit[0].id}; call it instead of retyping it"))
 
+    # ---- inline arithmetic baseline and CI Python pin (docs/spec/equations.md)
+    def check_inline(self):
+        for py in sorted((self.root / "blocks").glob("*/analysis.py")):
+            block = py.parent.name
+            rel = f"blocks/{block}/analysis.py"
+            try:
+                count, _ = inline_scan(py)
+            except (OSError, SyntaxError) as e:
+                self.findings.append(Finding(rel, f"cannot count inline arithmetic: {e}"))
+                continue
+            base = read_baseline(py.parent / BASELINE)
+            if base is None:
+                self.findings.append(Finding(rel, f"no valid blocks/{block}/{BASELINE}; run python3 tools/equations.py inline {block} --update"))
+                continue
+            self.inline[block] = (count, base)
+            if count > base:
+                self.findings.append(Finding(rel, f"inline arithmetic count {count} > baseline {base}: move the arithmetic into a registered "
+                                             f"equation (python3 tools/equations.py inline {block} lists it) or run `inline {block} --update` "
+                                             "and justify it in the PR"))
+
+    def check_pin(self):
+        pinned = getattr(self.eqlib, "PINNED_PYTHON", None)
+        if not pinned:
+            return
+        fn = getattr(self.eqlib, "pin_matches_ci", None)
+        msgs = list(fn(self.root)) if fn else pinned_python_findings(self.root, pinned)
+        self.findings += [Finding("ci", m) for m in msgs]
+
     # ---- results
     def failures(self):
         """Every finding as a printable line, in a stable order."""
@@ -513,7 +680,8 @@ class Repo:
         lib = f"{kl} of {nl}" if self.eqlib else "n/a (no equations module)"
         e = self.exempt_count()
         ex = f", {e} exempt" if e else ""
-        return f"equations: {k} of {n} checked ({m} FIX_FIRST{ex}); library: {lib}"
+        inl = "".join(f"{', ' if i else '; inline: '}{b} {c}/{base}" for i, (b, (c, base)) in enumerate(sorted(self.inline.items())))
+        return f"equations: {k} of {n} checked ({m} FIX_FIRST{ex}); library: {lib}{inl}"
 
     def exempt_count(self):
         """Declared exemptions that are valid: a judged key with no case."""
@@ -875,6 +1043,166 @@ def cmd_page(a):
     return 0
 
 
+NEEDS = "needs a library release with lib.equations.{name} (pinned: {zl})"
+
+
+def library_fn(a, name):
+    """(function, None) of the pinned library's lib.equations, or (None, 2) after printing the one-line refusal."""
+    try:
+        fn = getattr(get_eqlib(), name, None)
+    except LibraryMissing:
+        fn = None
+    if fn is None:
+        print(NEEDS.format(name=name, zl=zl_version(a.root)))
+        return None, 2
+    return fn, None
+
+
+def cmd_new_block(a):
+    rc, msg = new_block(a.root, a.block)
+    print(msg)
+    return rc
+
+
+def cmd_inline(a):
+    root = Path(a.root)
+    blocks = [a.block] if a.block else sorted(p.parent.name for p in (root / "blocks").glob("*/analysis.py"))
+    for b in blocks:
+        py = root / "blocks" / b / "analysis.py"
+        if not py.is_file():
+            print(f"no blocks/{b}/analysis.py")
+            return 2
+    for b in blocks:
+        py = root / "blocks" / b / "analysis.py"
+        count, lines = inline_scan(py)
+        base = read_baseline(py.parent / BASELINE)
+        if a.update:
+            (py.parent / BASELINE).write_text(f"count = {count}\n", encoding="utf-8")
+            print(f"inline {b}: count {count}, baseline {base if base is not None else 'none'} -> {count} (wrote {BASELINE})")
+            continue
+        print(f"inline {b}: count {count}, baseline {base if base is not None else 'none'}")
+        for n, src in lines[:INLINE_SHOWN]:
+            print(f"blocks/{b}/analysis.py:{n}: {src}")
+        if len(lines) > INLINE_SHOWN:
+            print(f"... {len(lines) - INLINE_SHOWN} more lines")
+    return 0
+
+
+def split_home(a):
+    """(kind, name, fn) from `new <id> [--home topic:<name>|block:<Block>]`, or None after printing why."""
+    if a.home:
+        kind, _, name = a.home.partition(":")
+        if kind not in ("topic", "block") or not name:
+            print("bad --home: use topic:<name> or block:<Block>")
+            return None
+        return kind, name, a.id.rsplit(".", 1)[-1]
+    if a.id.startswith("eq.") and a.id.count(".") >= 2:
+        _, topic, fn = a.id.split(".", 2)
+        return "topic", topic, fn
+    block, _, fn = a.id.partition(".")
+    if fn and (Path(a.root) / "blocks" / block).is_dir():
+        return "block", block, fn
+    print(f"cannot place '{a.id}': use eq.<topic>.<fn>, <Block>.<fn>, or --home")
+    return None
+
+
+def repo_eqs(a):
+    repo = Repo(a.root, a.zl)
+    return repo.own + repo.lib
+
+
+def cmd_new(a):
+    scaffold, rc = library_fn(a, "scaffold_record")
+    if rc:
+        return rc
+    where = split_home(a)
+    if where is None:
+        return 2
+    kind, name, fn = where
+    base = Path(a.root) / ("equations" if kind == "topic" else f"blocks/{name}")
+    py, toml = (base / f"{name}.py", base / f"{name}.toml") if kind == "topic" else (base / "equations.py", base / "equations.toml")
+    if not py.is_file():
+        print(f"no {py.relative_to(a.root).as_posix()}: write the function first (new-block scaffolds a block)")
+        return 1
+    public = {n.name for n in ast.parse(py.read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")}
+    if fn not in public:
+        print(f"no public function {fn} in {py.relative_to(a.root).as_posix()}")
+        return 1
+    old = toml.read_text(encoding="utf-8") if toml.is_file() else ""
+    if f"[equation.{fn}]" in old:
+        print(f"refused: [equation.{fn}] exists in {toml.relative_to(a.root).as_posix()}")
+        return 1
+    text = scaffold(py, fn, eqs=repo_eqs(a))
+    sep = "" if not old else ("\n" if old.endswith("\n") else "\n\n")
+    toml.write_text(old + sep + text.rstrip("\n") + "\n", encoding="utf-8")
+    print(f"appended TODO record [equation.{fn}] to {toml.relative_to(a.root).as_posix()}")
+    return 0
+
+
+def selected(repo, target):
+    """Own equations named by a block name, topic name, id or (no target) all; None when nothing matches."""
+    if not target:
+        return list(repo.own)
+    out = [e for e in repo.own if e.id == target or repo.home[e.id] in (("block", target), ("topic", target))]
+    return out or None
+
+
+def cmd_lint(a):
+    lint, rc = library_fn(a, "lint_equation")
+    if rc:
+        return rc
+    repo = Repo(a.root, a.zl)
+    eqs = selected(repo, a.target)
+    if eqs is None:
+        print(f"no block, topic or equation '{a.target}'")
+        return 2
+    fails = [m if m.startswith(e.id + ":") else f"{e.id}: {m}" for e in eqs for m in lint(e, by_id=repo.by_id)]
+    if a.log:
+        Path(a.log).write_text("\n".join(fails) + "\n", encoding="utf-8")
+    print(f"{'FAIL' if fails else 'PASS'} lint: {len(eqs)} equations, {len(fails)} problems")
+    for f in fails[:SHOWN]:
+        print("  " + f)
+    if len(fails) > SHOWN:
+        print(f"  ... {len(fails) - SHOWN} more" + (f" (full list: {a.log})" if a.log else " (use --log FILE)"))
+    return 1 if fails else 0
+
+
+def cmd_dossier(a):
+    dossier, rc = library_fn(a, "dossier")
+    if rc:
+        return rc
+    repo = Repo(a.root, a.zl)
+    eqs = selected(repo, a.target)
+    if eqs is None:
+        print(f"no block, topic or equation '{a.target}'")
+        return 2
+    text = dossier(eqs, by_id=repo.by_id).rstrip("\n") + "\n"
+    if a.out:
+        Path(a.out).write_text(text, encoding="utf-8")
+        print(f"wrote {a.out} ({len(eqs)} equations)")
+    else:
+        print(text, end="")
+    return 0
+
+
+def cmd_probe(a):
+    probe, rc = library_fn(a, "probe")
+    if rc:
+        return rc
+    repo = Repo(a.root, a.zl)
+    eq = repo.by_id.get(a.id)
+    if eq is None:
+        print(f"no such equation: {a.id}")
+        return 2
+    try:
+        kwargs = {k: float(v) for k, _, v in (kv.partition("=") for kv in a.args)}
+    except ValueError:
+        print("arguments are k=v with numeric v")
+        return 2
+    print(fmt(plain(probe(eq, **kwargs))))
+    return 0
+
+
 def github_login():
     try:
         r = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True, timeout=30)
@@ -906,6 +1234,9 @@ def cmd_stamp(a):
             problems.append(f"{ref}: a library equation; stamp it in the library repo")
         else:
             why = repo.eqlib.stamp_refusal(eq, who)
+            lint = getattr(repo.eqlib, "lint_equation", None)
+            if not why and lint and lint(eq, by_id=repo.by_id):
+                why = f"{eq.id} has lint findings; run `lint {eq.id}` and fix them first"
             if why:
                 problems.append(f"{ref}: {why}")
             chosen.append(eq)
@@ -937,11 +1268,30 @@ def main(argv=None):
     s = sub.add_parser("stamp")
     s.add_argument("--who")
     s.add_argument("refs", nargs="+")
+    s = sub.add_parser("inline")
+    s.add_argument("block", nargs="?")
+    s.add_argument("--update", action="store_true")
+    s = sub.add_parser("new-block")
+    s.add_argument("block")
+    s = sub.add_parser("new")
+    s.add_argument("id")
+    s.add_argument("--home")
+    s = sub.add_parser("lint")
+    s.add_argument("target", nargs="?")
+    s.add_argument("--log")
+    s = sub.add_parser("dossier")
+    s.add_argument("target", nargs="?")
+    s.add_argument("--out")
+    s = sub.add_parser("probe")
+    s.add_argument("id")
+    s.add_argument("args", nargs="*")
     a = p.parse_args(argv)
     os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     sys.dont_write_bytecode = True
     try:
-        return {"check": cmd_check, "find": cmd_find, "index": cmd_index, "page": cmd_page, "stamp": cmd_stamp}[a.cmd](a)
+        return {"check": cmd_check, "find": cmd_find, "index": cmd_index, "page": cmd_page, "stamp": cmd_stamp,
+                "inline": cmd_inline, "new-block": cmd_new_block, "new": cmd_new, "lint": cmd_lint, "dossier": cmd_dossier,
+                "probe": cmd_probe}[a.cmd](a)
     except (LibraryMissing, ImportError) as e:
         print(f"FAIL equations: {e}")
         return 1

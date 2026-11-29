@@ -14,6 +14,9 @@ reuse_search = "find: vsense rounding sense voltage configuration round up; none
 
 [equation.vsense_round_up_mv.constants]
 step_mv = { value = 0.1, unit = "mV", basis = "bench vsense_max configuration step (0.1 mV): the code encodes it as the 1e4 scale on V_s and the division by 10" }
+steps_per_v = { value = 10000.0, unit = "1/V", basis = "number of 0.1 mV steps in 1 V (1 V / 0.1 mV): scales V_s to steps before the ceiling" }
+steps_per_mv = { value = 10, unit = "1", basis = "number of 0.1 mV steps in 1 mV: divides the rounded-up step count to give mV" }
+guard_decimals = { value = 6, unit = "1", basis = "decimal places of the round() float guard applied before the ceiling, so binary noise does not add a step" }
 
 [equation.vsense_round_up_mv.symbols]
 vs_v = { tex = 'V_s', meaning = "self-heated worst sense voltage (ESTIMATE)", unit = "V" }
@@ -28,6 +31,9 @@ latex = [
 cite = "not a datasheet equation; vsense_round_up_mv of this block, converted from mV to V"
 note = "The divisor 1e3 is the plain mV-to-V unit conversion, not a named constant."
 reuse_search = "find: vsense max limit configuration volts; none found. Composes vsense_round_up_mv of this block."
+
+[equation.vsense_max_v.constants]
+mv_per_v = { value = 1000.0, unit = "1", basis = "unit conversion: 1000 mV per V, converts the configuration value from mV to V" }
 
 [equation.vsense_max_v.symbols]
 vs_v = { tex = 'V_s', meaning = "self-heated worst sense voltage (ESTIMATE)", unit = "V" }
