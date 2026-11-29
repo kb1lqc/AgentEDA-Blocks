@@ -2,7 +2,7 @@
   "block": "TPS48000HighSideSwitch",
   "instance": "TPS",
   "report": "benches/TPS48000HighSideSwitch/docs/design-analysis.md",
-  "library": "v0.9.0",
+  "library": "v0.10.0",
   "topology": "blocks/TPS48000HighSideSwitch/topology.toml",
   "inputs": {
     "rows": 150,

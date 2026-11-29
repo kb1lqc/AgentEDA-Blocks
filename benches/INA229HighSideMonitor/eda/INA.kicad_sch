@@ -1,7 +1,7 @@
 (kicad_sch
 	(version 20260306)
 	(generator "diode")
-	(generator_version "0.4.105")
+	(generator_version "0.4.106")
 	(uuid "d0fa57a1-839b-58b0-9cd5-04863d710060")
 	(paper "USLedger")
 	(title_block
@@ -2276,7 +2276,7 @@
 				)
 			)
 		)
-		(property "Footprint" "kb1lqc_zener-library_components_Vishay_WSK2512@0.6.0:WSK2512"
+		(property "Footprint" "kb1lqc_zener-library_components_Vishay_WSK2512@0.7.0:WSK2512"
 			(at 76.2 38.1 0)
 			(hide yes)
 			(show_name no)
