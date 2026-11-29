@@ -1384,17 +1384,16 @@ ZV = ina.param("zvbus_25c")  # ohm, VBUS input impedance (min 800 kohm, typ 1 Mo
 IB = ina.param("ib_25c")  # A, IN+/IN- input bias (+/-2.5 nA max), 25 degC only
 
 # ALERT_N pull-up: 10 kohm from V3V3 (DESIGN CHOICE R_PULLUP), tolerance and TCR from the ERJ-3EKF library row. The
-# library's tolerance row is measured at 20 degC (ERJ note), so the tolerance term uses t_ref_c = 20; the TCR term is
-# referenced to 25 degC (the TCR test start, same note). With tcr = 0 the library function is R0 (1 + tol), so the two
-# references are applied separately.
-ERJ_TREF_TOL = 20.0  # degC, tolerance row reference (library note)
+# library's tolerance row is measured at 20 degC (ERJ note), but the tolerance term has no temperature dependence here
+# (with tcr = 0 the library function is R0 (1 + tol)); the TCR term is referenced to 25 degC (the TCR test start, same
+# note) and applied separately by the equation.
 ERJ_TREF_TCR = 25.0  # degC, TCR test start (library note)
 
 
 def erj_r_worst(r0, tol, tcr, t_c):
-    """Not a DS equation (wrapper): ERJ-3EKF worst-case resistance, tolerance referenced to 20 degC, TCR to 25 degC.
+    """Not a DS equation (wrapper): ERJ-3EKF worst-case resistance, tolerance without a temperature term, TCR referenced to 25 degC.
     Equation eq.resistors.erj_worst."""
-    return resistors_eq.erj_worst(r0, tol, tcr, t_c, ERJ_TREF_TOL, ERJ_TREF_TCR)
+    return resistors_eq.erj_worst(r0, tol, tcr, t_c, ERJ_TREF_TCR)
 
 
 R_PU_MPN = erj.mpn(R_PULLUP)

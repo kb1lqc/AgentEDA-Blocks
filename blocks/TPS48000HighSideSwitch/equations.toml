@@ -10,14 +10,14 @@ latex = [
   'R_\mathrm{WSK}(R_0,\varepsilon,\alpha,T,T_\mathrm{ref}) = R_0\,(1+\varepsilon)\,\bigl(1+\alpha\,(T-T_\mathrm{ref})\bigr)',
 ]
 cite = "not a datasheet equation; WSK2512-LOW component.toml: tolerance rows tol_*, TCR row for the value, perf_solder_heat (DS p.3, PERFORMANCE, Resistance to solder heat), perf_offset_ohm (DS p.3, PERFORMANCE, TEST LIMITS '+ 0.0005 ohm'); reference temperature from the caller"
-note = "The TCR sign s is chosen so the TCR term raises the resistance on either side of the reference temperature (the TCR magnitude of the row is used). The solder-heat and offset terms are the PERFORMANCE test limits added as a beginning-of-life bound (ESTIMATE of how a part may leave the reflow oven)."
+note = "The TCR sign s is chosen so the TCR term raises the resistance on either side of the reference temperature (the signed row maximum is used, multiplied by s). The solder-heat and offset terms are the PERFORMANCE test limits added as a beginning-of-life bound (ESTIMATE of how a part may leave the reflow oven)."
 reuse_search = "find: shunt resistance bound temperature tolerance tcr; found eq.shunt_selfheating.r_bound (four-corner max/min of resistance_worst for the WSK2512, no solder-heat terms and no TCR sign choice): a different model, not merged. Called: WSK2512-LOW calc.py resistance_worst (no record in the library)."
 
 [equation.r_hi.symbols]
 t = { tex = 'T', meaning = "element temperature at which the resistance is evaluated", unit = "degC" }
 r0 = { tex = 'R_0', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
 tol = { tex = '\varepsilon_\mathrm{max}', meaning = "highest tolerance of the shunt code, as a fraction (row maximum)", unit = "1" }
-tcr = { tex = '\alpha_\mathrm{max}', meaning = "highest TCR magnitude of the shunt value (row maximum, 1/degC); the sign is chosen by the function", unit = "1/degC" }
+tcr = { tex = '\alpha_\mathrm{max}', meaning = "highest TCR of the shunt value (signed row maximum, 1/degC), multiplied by the sign s", unit = "1/degC" }
 t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance and TCR (design assumption)", unit = "degC" }
 bolp = { tex = '\beta_p', meaning = "beginning-of-life resistance change from solder heat, as a fraction (WSK2512-LOW perf_solder_heat max)", unit = "1" }
 bolo = { tex = '\beta_o', meaning = "additive resistance change of the performance rows (WSK2512-LOW perf_offset_ohm max)", unit = "ohm" }
@@ -32,14 +32,14 @@ latex = [
   'R_\mathrm{WSK}(R_0,\varepsilon,\alpha,T,T_\mathrm{ref}) = R_0\,(1+\varepsilon)\,\bigl(1+\alpha\,(T-T_\mathrm{ref})\bigr)',
 ]
 cite = "not a datasheet equation; WSK2512-LOW component.toml: tolerance rows tol_*, TCR row for the value, perf_solder_heat (DS p.3, PERFORMANCE, Resistance to solder heat), perf_offset_ohm (DS p.3, PERFORMANCE, TEST LIMITS '+ 0.0005 ohm'); reference temperature from the caller"
-note = "Same model as r_hi with the lowest row values and the solder-heat and offset terms subtracted. The row minimum tolerance is negative; the TCR minimum is passed as the row stores it, and the function multiplies it by s (this reproduces the analysis as written)."
+note = "Same model as r_hi with the lowest row values and the solder-heat and offset terms subtracted. The row minimum tolerance is negative; the TCR minimum is passed as the row stores it, and the function multiplies it by s (this reproduces the analysis as written). This is correct only because the WSK2512-LOW TCR row is signed (row minimum negative, maximum positive): s * (negative minimum) lowers the resistance above the reference temperature and raises it below, which is the low bound on both sides; with a magnitude-only row the sign would invert."
 reuse_search = "find: shunt resistance bound temperature tolerance tcr; found eq.shunt_selfheating.r_bound (not merged, see r_hi) and this module's r_hi (the mirror: this is its low side). Called: WSK2512-LOW calc.py resistance_worst."
 
 [equation.r_lo.symbols]
 t = { tex = 'T', meaning = "element temperature at which the resistance is evaluated", unit = "degC" }
 r0 = { tex = 'R_0', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
 tol = { tex = '\varepsilon_\mathrm{min}', meaning = "lowest tolerance of the shunt code, as a fraction (row minimum)", unit = "1" }
-tcr = { tex = '\alpha_\mathrm{min}', meaning = "lowest TCR of the shunt value (row minimum, 1/degC), multiplied by the sign s", unit = "1/degC" }
+tcr = { tex = '\alpha_\mathrm{min}', meaning = "lowest TCR of the shunt value (signed row minimum, 1/degC), multiplied by the sign s", unit = "1/degC" }
 t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance and TCR (design assumption)", unit = "degC" }
 bolp = { tex = '\beta_p', meaning = "beginning-of-life resistance change from solder heat, as a fraction (WSK2512-LOW perf_solder_heat max)", unit = "1" }
 bolo = { tex = '\beta_o', meaning = "additive resistance change of the performance rows (WSK2512-LOW perf_offset_ohm max)", unit = "ohm" }
@@ -93,7 +93,7 @@ ta = { tex = 'T_a', meaning = "ambient temperature", unit = "degC" }
 theta = { tex = '\Theta', meaning = "shunt element-to-ambient thermal resistance (ESTIMATE from the derating curve)", unit = "degC/W" }
 r0 = { tex = 'R_0', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
 tol = { tex = '\varepsilon_\mathrm{max}', meaning = "highest tolerance of the shunt code, as a fraction", unit = "1" }
-tcr = { tex = '\alpha_\mathrm{max}', meaning = "highest TCR magnitude of the shunt value", unit = "1/degC" }
+tcr = { tex = '\alpha_\mathrm{max}', meaning = "highest TCR of the shunt value (signed row maximum)", unit = "1/degC" }
 t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance and TCR (design assumption)", unit = "degC" }
 bolp = { tex = '\beta_p', meaning = "beginning-of-life resistance change from solder heat, as a fraction (WSK2512-LOW perf_solder_heat max)", unit = "1" }
 bolo = { tex = '\beta_o', meaning = "additive resistance change of the performance rows (WSK2512-LOW perf_offset_ohm max)", unit = "ohm" }
@@ -121,7 +121,7 @@ ta = { tex = 'T_a', meaning = "ambient temperature", unit = "degC" }
 theta = { tex = '\Theta', meaning = "shunt element-to-ambient thermal resistance (ESTIMATE from the derating curve)", unit = "degC/W" }
 r0 = { tex = 'R_0', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
 tol = { tex = '\varepsilon_\mathrm{min}', meaning = "lowest tolerance of the shunt code, as a fraction", unit = "1" }
-tcr = { tex = '\alpha_\mathrm{min}', meaning = "lowest TCR of the shunt value", unit = "1/degC" }
+tcr = { tex = '\alpha_\mathrm{min}', meaning = "lowest TCR of the shunt value (signed row minimum)", unit = "1/degC" }
 t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the shunt resistance and TCR (design assumption)", unit = "degC" }
 bolp = { tex = '\beta_p', meaning = "beginning-of-life resistance change from solder heat, as a fraction (WSK2512-LOW perf_solder_heat max)", unit = "1" }
 bolo = { tex = '\beta_o', meaning = "additive resistance change of the performance rows (WSK2512-LOW perf_offset_ohm max)", unit = "ohm" }
@@ -160,6 +160,9 @@ reuse_search = "find: vsense rounding sense voltage round up 0.1 mV; found INA22
 v_v = { tex = 'V_s', meaning = "largest shunt voltage at the design current", unit = "V" }
 result = { tex = 'V_\mathrm{op}', meaning = "shunt voltage rounded up to 0.1 mV", unit = "V" }
 
+[equation.vsense_op_max_v.constants]
+scale = { value = 10000.0, unit = "1/V", basis = "unit scale of the 0.1 mV step: V_s is multiplied by 1e4 before the ceiling and divided by it after" }
+
 [equation.vsense_max_v]
 title = "Self-heated worst sense voltage rounded up to 0.1 mV (vsense_max)"
 kind = "derived"
@@ -173,6 +176,10 @@ reuse_search = "find: vsense max configuration round up 0.1 mV sense voltage; fo
 [equation.vsense_max_v.symbols]
 v_v = { tex = 'V_s', meaning = "self-heated worst sense voltage (ESTIMATE)", unit = "V" }
 result = { tex = 'V_\mathrm{max}', meaning = "sense voltage rounded up to 0.1 mV", unit = "V" }
+
+[equation.vsense_max_v.constants]
+scale = { value = 10000.0, unit = "1/V", basis = "unit scale of the 0.1 mV step: V_s is multiplied by 1e4 before the ceiling and divided by it after" }
+round_digits = { value = 6, unit = "1", basis = "decimal digits of the float guard round() before the ceiling (binary-noise guard, not a physical quantity)" }
 
 [equation.rdamp_dc_v]
 title = "DC voltage across the gate damping resistor R2 from C1 leakage (design output v_rdamp_across)"
@@ -192,7 +199,8 @@ r2_ohm = { tex = 'R_2', meaning = "gate damping resistor R2 (resistor corner as 
 result = { tex = 'V_\mathrm{R2}', meaning = "DC voltage across R2, rounded up to 0.1 uV", unit = "V" }
 
 [equation.rdamp_dc_v.constants]
-v_step_v = { value = 1e-07, unit = "V", basis = "design-output resolution and floor (0.1 uV): the code encodes it as the 1e7 scale and the 1e-7 floor" }
+scale = { value = 10000000.0, unit = "1/V", basis = "unit scale of the 0.1 uV step: the voltage is multiplied by 1e7 before the ceiling and divided by it after" }
+floor_v = { value = 1e-07, unit = "V", basis = "floor of the design output (0.1 uV)" }
 
 [equation.rds8]
 title = "FET Rds(on) at 8.24 V gate drive and junction temperature (ESTIMATE)"
@@ -243,6 +251,7 @@ result = { tex = 'T_j', meaning = "steady-state junction temperature (ESTIMATE)"
 [equation.tj_steady.constants]
 t_hi = { value = 1000.0, unit = "degC", basis = "upper end of the bisection bracket" }
 iterations = { value = 200, unit = "1", basis = "bisection halvings" }
+halving = { value = 0.5, unit = "1", basis = "midpoint factor of the bisection" }
 
 [equation.zth_v]
 title = "FET junction-to-case transient thermal impedance, single pulse (ESTIMATE)"
@@ -269,10 +278,10 @@ kind = "derived"
 latex = [
   'I_k(V) = I_{0}\,\Bigl(\frac{V}{V_{0}}\Bigr)^{\ln(I_{1}/I_{0})\,/\,\ln(V_{1}/V_{0})}\quad \text{on each finite-width line } k \text{ whose VDS range covers } V',
   'I(t_p) = I_k\,\Bigl(\frac{t_p}{w_k}\Bigr)^{\ln(I_{k+1}/I_k)\,/\,\ln(w_{k+1}/w_k)},\quad w_k \le t_p \le w_{k+1}',
-  'I = I_1\ (t_p \le w_1),\qquad I = I_n\ (w_n < t_p \le 10\,w_n),\qquad \text{none}\ (t_p > 10\,w_n)',
+  'I = I_1\ (t_p \le w_1),\qquad I = I_n\ (w_n < t_p \le 10\,w_n),\qquad \text{none}\ (t_p > 10\,w_n),\qquad w_1 < \dots < w_n = \text{widths of the finite lines whose VDS range covers } V',
 ]
 cite = "not a datasheet equation; ESTIMATE from the SOA curve rows soa_tc25_* / soa_tc125_* (DS p.7, Diagram 3 and Diagram 4 Safe operating area, typical curves)"
-note = "ESTIMATE: log-log interpolation of typical curve rows; no bound. The note text of the result says which branch applied."
+note = "ESTIMATE: log-log interpolation of typical curve rows; no bound. Here w_1 .. w_n are the widths of the finite lines whose VDS range covers V (lines are filtered by V first), so w_n is the last finite line that covers V, not the last line of the figure. The note text of the result says which branch applied."
 reuse_search = "find: safe operating area soa curve interpolation pulse width; none found. New."
 
 [equation.soa_rect.symbols]
@@ -422,7 +431,7 @@ i = { tex = 'I_\mathrm{TMR}', meaning = "TMR charge current I(TMR_SRC_CB) (row m
 result = { tex = 't_\mathrm{SC}', meaning = "latch-off delay", unit = "s" }
 
 [equation.tsc_eq8.constants]
-v_tmr_sc_printed = { value = 1.1, unit = "V", basis = "the 1.1 V printed in DS eq. 8, kept inside the library ctmr_latch" }
+t_probe = { value = 1.0, unit = "s", basis = "tSC at which the library ctmr_latch is evaluated; eq. 8 is linear in tSC, so the quotient C / ctmr_latch(1 s) is tSC" }
 
 [equation.tsc_ext]
 title = "Latch-off delay with the TMR threshold V(TMR_SC) as a variable"
@@ -466,6 +475,7 @@ result = { tex = 'T_\mathrm{end}', meaning = "junction temperature at the end of
 stop_k = { value = 1e-09, unit = "K", basis = "fixed-point stop" }
 runaway_degC = { value = 2000.0, unit = "degC", basis = "a Tj above this ends the iteration (runaway)" }
 max_iter = { value = 3000, unit = "1", basis = "iteration cap; the last iterate is returned at the cap" }
+damping = { value = 0.5, unit = "1", basis = "relaxation factor of the damped fixed-point iteration (average of the old and new iterate)" }
 
 [equation.i_fault_limit]
 title = "Fault current at which Tj at the end of the fault reaches the limit (ESTIMATE)"
@@ -489,6 +499,7 @@ result = { tex = 'I^{*}', meaning = "largest fault current that keeps Tj at the 
 [equation.i_fault_limit.constants]
 i_hi = { value = 5000.0, unit = "A", basis = "upper end of the bisection bracket" }
 iterations = { value = 100, unit = "1", basis = "bisection halvings" }
+halving = { value = 0.5, unit = "1", basis = "midpoint factor of the bisection" }
 
 [equation.e_aval]
 title = "Avalanche energy of an ideal clamp through the loop inductance"
@@ -521,7 +532,7 @@ reuse_search = "find: inrush gate ramp slew rate c1 r1 eq 3; the library calc c1
 [equation.slew_rate.symbols]
 vbst = { tex = 'V_\mathrm{BST-SRC}', meaning = "charge-pump voltage V(BST-SRC)", unit = "V" }
 c1 = { tex = 'C_1', meaning = "gate-ramp capacitor C1", unit = "F" }
-r1 = { tex = 'R_1', meaning = "ladder resistor from the bus to EN/UVLO (r_top)", unit = "ohm" }
+r1 = { tex = 'R_1', meaning = "gate-ramp resistor R1 (the BOM 'Gate ramp R1', resistor corner as the caller chooses)", unit = "ohm" }
 result = { tex = 's', meaning = "slew rate of BUS_OUT", unit = "V/s" }
 
 [equation.slew_rate.constants]
@@ -644,7 +655,7 @@ d_max = { tex = 'd_\mathrm{max}', meaning = "Table A capacitance drift at -10 de
 "result.hi" = { tex = 'f_\mathrm{hi}', meaning = "highest capacitance factor over the ambient range", unit = "1" }
 
 [equation.cap_factors.constants]
-t_ref = { value = 25.0, unit = "degC", basis = "the C0G coefficient is printed for 25 to 125 degC: dt = T - 25 degC" }
+t_ref = { value = 25.0, unit = "degC", basis = "reference temperature of the C0G coefficient (the literal 25.0 in the body): dt = T_a,max - 25 degC" }
 
 [equation.vgs_range_v]
 title = "V(G) - V(S) range of the gate drive (design output v_vgs)"
@@ -694,12 +705,12 @@ vbus_hi = { tex = 'V_\mathrm{bus,max}', meaning = "highest bus voltage", unit = 
 
 [[not_equation]]
 key = "r_top"
-reason = "selected by select_divider (E96 selection); their effect is judged through the cased threshold equations (windows, trip_vin)"
+reason = "selected by select_divider (E96 selection); their effect is judged through the cased equations that take the ladder: windows (UVLO and OV trips, through trip_vin and nodes) and pin_voltages (pin voltages and the R_top power and voltage of the ratings, through nodes). The nominal trips (library eq. 12 and 13 calcs) and the divider current are computed outside any equation"
 
 [[not_equation]]
 key = "r_mid"
-reason = "selected by select_divider (E96 selection); their effect is judged through the cased threshold equations (windows, trip_vin)"
+reason = "selected by select_divider (E96 selection); their effect is judged through the cased equations that take the ladder: windows (UVLO and OV trips, through trip_vin and nodes) and pin_voltages (pin voltages and the R_top power and voltage of the ratings, through nodes). The nominal trips (library eq. 12 and 13 calcs) and the divider current are computed outside any equation"
 
 [[not_equation]]
 key = "r_bot"
-reason = "selected by select_divider (E96 selection); their effect is judged through the cased threshold equations (windows, trip_vin)"
+reason = "selected by select_divider (E96 selection); their effect is judged through the cased equations that take the ladder: windows (UVLO and OV trips, through trip_vin and nodes) and pin_voltages (pin voltages and the R_top power and voltage of the ratings, through nodes). The nominal trips (library eq. 12 and 13 calcs) and the divider current are computed outside any equation"

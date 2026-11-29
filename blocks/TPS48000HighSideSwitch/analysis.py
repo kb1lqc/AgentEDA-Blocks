@@ -250,13 +250,13 @@ def analyze(params_path=None, out=None, instance="TPS"):
                         "GCM188 catalog, X7R used instead"))
 
     # ---- resistors (ERJ-3EKF): relative worst-case factors over the ambient range ----
-    ERJ_TREF_TOL, ERJ_TREF_TCR = 20.0, 25.0  # degC: the tolerance row is measured at 20 degC, the TCR test starts at 25 degC
+    ERJ_TREF_TCR = 25.0  # degC: the TCR test starts at 25 degC (the tolerance term has no temperature dependence here)
 
 
     def erj_r_worst(r0, tol, tcr, t_c):
-        """Not a DS equation (wrapper): ERJ-3EKF worst-case resistance: tolerance referenced to 20 degC, TCR referenced to
-        25 degC. Equation eq.resistors.erj_worst."""
-        return resistors_eq.erj_worst(r0, tol, tcr, t_c, ERJ_TREF_TOL, ERJ_TREF_TCR)
+        """Not a DS equation (wrapper): ERJ-3EKF worst-case resistance: tolerance without a temperature term, TCR referenced
+        to 25 degC. Equation eq.resistors.erj_worst."""
+        return resistors_eq.erj_worst(r0, tol, tcr, t_c, ERJ_TREF_TCR)
 
 
     _rf = wca(erj_r_worst, unit="ohm", r0=1.0, tol=erj.param("tol"), tcr=erj.param("tcr_10r_1m"), t_c=TA)
