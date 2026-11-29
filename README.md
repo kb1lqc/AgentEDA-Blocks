@@ -46,6 +46,14 @@ Python 3.12 (the CI version); on another version every equation state shows UNKN
 python3.12 -m venv .venv && .venv/bin/pip install matplotlib   # then run python3 tools/*.py with .venv/bin/python
 ```
 
+### Bumping the library
+
+```sh
+python3 tools/bump_library.py v0.9.0 [--library PATH] [--commit] [--skip-schematic] [--dry-run]
+```
+
+Needs a clean tree and a clean library checkout at that tag (it prints the `git worktree add` fix if not). It pins `ZL_VERSION`, runs `pcb add` for every library dependency at its latest component tag, then `pcb sync`, `check_env.py`, and per bench build, `pcb apply schematic --no-open`, analysis and `export_pdf.sh`. `--skip-schematic` omits apply, PDFs and stamping (no KiCad). `--commit` makes the pin and stamp commits, never pushes. Finish with `tools/schematic/check_sync.sh benches/<Block>/bench.zen ...` printing IN SYNC.
+
 Setup and submitting a block, step by step: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Use (from the repo root)
