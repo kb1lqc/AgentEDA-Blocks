@@ -17,7 +17,14 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE / "tools"))
 sys.path.insert(0, str(HERE))
 import check_reports as cr  # noqa: E402
-import equations as eqt  # noqa: E402
+import importlib.util  # noqa: E402
+
+# Load the CLI by path under a unique name: `import equations` is ambiguous with the topic package equations/ when
+# several test modules share one process (as in tools/preflight.py).
+_spec = importlib.util.spec_from_file_location("equations_cli", HERE / "tools" / "equations.py")
+eqt = importlib.util.module_from_spec(_spec)
+sys.modules["equations_cli"] = eqt
+_spec.loader.exec_module(eqt)
 from analysis import _eq  # noqa: E402
 
 try:
