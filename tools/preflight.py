@@ -40,6 +40,12 @@ def parity(pcb_out, workflow_text, py_version=None):
     return problems
 
 
+def unit_test_modules(tests_dir):
+    """tests.<name> for every tests/test_*.py except test_bind (its own step). tests/ is a namespace package here
+    (no __init__.py), so `unittest discover` cannot start from it; name the modules instead."""
+    return ["tests." + p.stem for p in sorted(Path(tests_dir).glob("test_*.py")) if p.stem != "test_bind"]
+
+
 def run(label, cmd):
     r = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
     ok = r.returncode == 0
@@ -65,7 +71,8 @@ def main(argv=None):
                run("tools/bind.py", [py, "tools/bind.py"]),
                run("tests.test_bind", [py, "-m", "unittest", "tests.test_bind"])]
     if "--no-tests" not in args:
-        results.append(run("unit tests (tests/)", [py, "-m", "unittest", "discover", "-s", "tests", "-t", "."]))
+        mods = unit_test_modules(REPO / "tests")
+        results.append(run(f"unit tests ({len(mods)} modules)", [py, "-m", "unittest", *mods]))
     if "--no-schematic" in args:
         print("SKIP  verify.py --schematic (--no-schematic): CI runs it; run it where KiCad is installed")
     else:

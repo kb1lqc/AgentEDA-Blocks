@@ -28,5 +28,13 @@ class Preflight(unittest.TestCase):
         self.assertIn("not found", pf.parity("", WF, "3.12")[0])
 
 
+    def test_unit_test_modules_are_named_and_test_bind_is_excluded(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for n in ("test_b.py", "test_a.py", "test_bind.py", "helper.py"):
+                (Path(d) / n).write_text("")
+            self.assertEqual(pf.unit_test_modules(d), ["tests.test_a", "tests.test_b"])
+
+
 if __name__ == "__main__":
     unittest.main()
