@@ -176,6 +176,52 @@ class Checks(Fixture):
         self.write_cases()
         self.assertTrue(any("no equation with id 'eq.nope.fn'" in x for x in self.repo().failures()))
 
+    def _selection_account(self):
+        d = self.root / "benches/B/docs/design-analysis/account.json"
+        d.write_text(json.dumps({"outputs": {"k_out": {"value": 0.5, "unit": "1", "basis": "b"},
+                                             "sel": {"value": 3.0, "unit": "ohm", "basis": "chosen"}}, "requirements": []}))
+
+    def _exempt(self, key="sel"):
+        p = self.root / "blocks/B/equations.toml"
+        p.write_text(p.read_text() + f'\n[[not_equation]]\nkey = "{key}"\nreason = "chosen by a selection procedure"\n')
+
+    def test_exempt_key_is_not_fix_first_and_listed_on_the_page(self):
+        self._selection_account()
+        self.assertTrue(any("judged key 'sel'" in x for x in self.repo().failures()))
+        self._exempt()
+        r = self.repo()
+        self.assertEqual(r.failures(), [])
+        self.assertEqual(r.count_line(), "equations: 0 of 2 checked (0 FIX_FIRST, 1 exempt); library: 0 of 1")
+        md, page = r.page_markdown("t", "B"), r.page_html("t", "B")
+        self.assertIn("## Not equations (design selections)", md)
+        self.assertIn("| `sel` | chosen by a selection procedure | 3.0 ohm |", md.replace("3 ohm", "3.0 ohm"))
+        self.assertIn("Not equations (design selections)", page)
+
+    def test_exemption_for_unknown_key_is_flagged(self):
+        self._exempt("nope")
+        self.assertTrue(any("not_equation key 'nope' is not a judged key" in x for x in self.repo().failures()))
+
+    def test_key_both_cased_and_exempt_is_flagged(self):
+        self._exempt("k_out")
+        self.assertTrue(any("'k_out' is both cased and listed in not_equation" in x for x in self.repo().failures()))
+
+    def test_range_output_case_compares_min_max(self):
+        write(self.root / "blocks/B/equations.py", BLOCK_PY + "\n\ndef span(lo, hi):\n    return lo, hi\n")
+        span = rec("span", "Span", "s = (lo, hi)", ["lo", "hi"]).replace(
+            '[equation.span.symbols]', '[equation.span.symbols]').replace('result = {', '"result.lo" = {', 1)
+        span += '"result.hi" = { tex = "hi", meaning = "hi meaning", unit = "1" }\n'
+        write(self.root / "blocks/B/equations.toml", rec("total", "Total", "T = f(a,b,c)", ["a", "b", "c"]) + "\n" + span)
+        d = self.root / "benches/B/docs/design-analysis/account.json"
+        d.write_text(json.dumps({"outputs": {"k_out": {"value": 0.5, "unit": "1", "basis": "b"},
+                                             "rng": {"min": 0.25, "max": 0.5, "unit": "1", "basis": "b"}}, "requirements": []}))
+        self.cases.append({"id": "B.span", "args": {"lo": 0.25, "hi": 0.5}, "result": [0.25, 0.5], "key": "rng"})
+        self.write_cases()
+        self.assertEqual(self.repo().failures(), [])
+        self.cases[-1]["args"]["hi"] = 0.6
+        self.cases[-1]["result"] = [0.25, 0.6]
+        self.write_cases()
+        self.assertTrue(any("'rng'" in x for x in self.repo().failures()))
+
     def test_check_prints_one_line(self):
         rc, out = quiet(["--root", str(self.root), "--zl", str(self.zl), "check"])
         lines = [x for x in out.splitlines() if not x.startswith("WARN")]

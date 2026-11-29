@@ -66,6 +66,12 @@ number is the function's, not the analysis script's claim.
 3. Cases: `<id>(**args)` equals `result` and, when `key` is given, `values.json[key]` (1e-9 relative); every id exists.
 4. Coverage: every key in `account.json` (judged results) has at least one case. A judged key with no case is listed as
    `FIX_FIRST` for the block: it was computed inline, outside any reviewed equation.
+   A range output (`min` and `max` in `account.json` `outputs`) is cased with `result=(min, max)` and compared with
+   both ends (1e-9 relative). A design SELECTION (a value chosen by a search, not computed by a formula) is declared in
+   `blocks/<Block>/equations.toml` as `[[not_equation]]` with `key` and `reason`; the key then counts as covered by
+   exemption, not `FIX_FIRST`. The count line adds `, <n> exempt`, and the review page lists them under "Not equations
+   (design selections)" with key, reason and the `account.json` value, no tick box. An exemption for a key that is not
+   judged, or for a key that also has a case, is flagged. The reason names what judges the selection's effect.
 5. Copy detection: no function in `analysis.py` or a block module whose body is AST-identical (names normalised) to a
    registered equation, in this repo or the pinned library (warning on a near copy is a later option).
 6. Stamps: syntax, id, recomputable hash, author rule in CI.

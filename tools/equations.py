@@ -23,6 +23,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 import types
 from collections import namedtuple
 from pathlib import Path
@@ -80,8 +81,32 @@ def get_eqlib():
         except ImportError as e:
             raise LibraryMissing(f"library at {lib_dir} has no lib/equations.py ({e}); use a release with the equations "
                                  "module or set ZENER_LIBRARY") from None
+        _allow_not_equation(mod)
         _EQLIB = mod
     return _EQLIB
+
+
+def _allow_not_equation(mod):
+    """The library's record reader accepts only `equation` tables. This repo's block files may also hold `[[not_equation]]`
+    (design-selection exemptions, docs/spec/equations.md check 4); the reader is wrapped so it skips them. Repo.load reads
+    them itself. Open item: remove the wrapper when the library reader allows the table."""
+    orig = mod.read_records
+
+    def read_records(toml_path):
+        toml_path = Path(toml_path)
+        if not toml_path.exists():
+            return {}
+        try:
+            data = tomllib.loads(toml_path.read_text(encoding="utf-8"))
+        except tomllib.TOMLDecodeError:
+            return orig(toml_path)       # the library words the error
+        if "not_equation" not in data:
+            return orig(toml_path)
+        data.pop("not_equation")
+        if set(data) - {"equation"} or not isinstance(data.get("equation", {}), dict):
+            raise mod.EquationsError(f"{toml_path.name}: only [equation.<fn>] and [[not_equation]] tables are allowed")
+        return data.get("equation", {})
+    mod.read_records = read_records
 
 
 # ---------------------------------------------------------------- numbers and AST helpers
@@ -181,6 +206,7 @@ class Repo:
         self.case_eval = {}            # block -> [evaluated case dict]
         self.account, self.values = {}, {}
         self.not_migrated = []
+        self.exempt = {}               # block -> [{"key", "reason"}] declared `[[not_equation]]` exemptions
         self._mods = {}
         self.by_id = {}
         self.load()
@@ -218,6 +244,8 @@ class Repo:
             except (self.eqlib.EquationsError, SyntaxError) as e:
                 self.findings.append(Finding(prefix, str(e)))
                 continue
+            if kind == "block":
+                self.read_exempt(name, toml)
             for fn in missing:
                 self.findings.append(Finding(f"{prefix}.{fn}", f"public function in {py.name} has no [equation.{fn}] record"))
             for eq in eqs:
@@ -241,6 +269,22 @@ class Repo:
         self.by_id = {e.id: e for e in self.own + self.lib}
         self.check_cases(benches)
         self.check_copies()
+
+    def read_exempt(self, block, toml):
+        """`[[not_equation]]` entries (key, reason) of a block's equations.toml: design selections judged without a case."""
+        try:
+            raw = tomllib.loads(Path(toml).read_text(encoding="utf-8")).get("not_equation", [])
+        except (OSError, tomllib.TOMLDecodeError):
+            return
+        if not isinstance(raw, list):
+            self.findings.append(Finding(block, "not_equation must be an array of tables ([[not_equation]])"))
+            return
+        for i, e in enumerate(raw):
+            ok = isinstance(e, dict) and set(e) == {"key", "reason"} and all(isinstance(e[k], str) and e[k].strip() for k in e)
+            if not ok:
+                self.findings.append(Finding(block, f"not_equation entry {i}: needs exactly a non-empty `key` and `reason`"))
+                continue
+            self.exempt.setdefault(block, []).append({"key": e["key"], "reason": e["reason"]})
 
     # ---- machine check 3 and 4: cases
     def _fn(self, eq):
@@ -275,8 +319,14 @@ class Repo:
                 evals.append(self._eval_case(block, i, c))
             self.case_eval[block] = evals
             covered = {c["key"] for c in evals if c["key"]}
+            exempt = {e["key"] for e in self.exempt.get(block, [])}
+            for key in sorted(exempt):
+                if key not in self.judged_keys(block):
+                    self.findings.append(Finding(block, f"not_equation key '{key}' is not a judged key in account.json"))
+                elif key in covered:
+                    self.findings.append(Finding(block, f"judged key '{key}' is both cased and listed in not_equation"))
             for key in self.judged_keys(block):
-                if key not in covered:
+                if key not in covered and key not in exempt:
                     self.findings.append(Finding(block, f"judged key '{key}' (account.json) has no case: it was computed "
                                                         "inline, outside any reviewed equation"))
 
@@ -301,8 +351,11 @@ class Repo:
         if key in self.values.get(block, {}):
             return True, self.values[block][key]
         out = (self.account.get(block) or {}).get("outputs", {})
-        if isinstance(out, dict) and isinstance(out.get(key), dict) and "value" in out[key]:
-            return True, out[key]["value"]
+        if isinstance(out, dict) and isinstance(out.get(key), dict):
+            if "value" in out[key]:
+                return True, out[key]["value"]
+            if "min" in out[key] and "max" in out[key]:      # a range output: the case records result=(min, max)
+                return True, [out[key]["min"], out[key]["max"]]
         return False, None
 
     def _eval_case(self, block, i, c):
@@ -389,7 +442,30 @@ class Repo:
     def count_line(self):
         k, n, m, kl, nl = self.counts()
         lib = f"{kl} of {nl}" if self.eqlib else "n/a (no equations module)"
-        return f"equations: {k} of {n} checked ({m} FIX_FIRST); library: {lib}"
+        e = self.exempt_count()
+        ex = f", {e} exempt" if e else ""
+        return f"equations: {k} of {n} checked ({m} FIX_FIRST{ex}); library: {lib}"
+
+    def exempt_count(self):
+        """Declared exemptions that are valid: a judged key with no case."""
+        n = 0
+        for block, es in self.exempt.items():
+            covered = {c["key"] for c in self.case_eval.get(block, []) if c["key"]}
+            n += sum(1 for e in es if e["key"] in self.judged_keys(block) and e["key"] not in covered)
+        return n
+
+    def exempt_rows(self, block):
+        """[(key, reason, value text)] of a block's exemptions; the value is read from account.json outputs."""
+        out = []
+        for e in self.exempt.get(block, []):
+            o = ((self.account.get(block) or {}).get("outputs") or {}).get(e["key"])
+            if isinstance(o, dict):
+                val = o.get("text") or (fmt(o["value"]) if "value" in o else f"{fmt(o.get('min'))} to {fmt(o.get('max'))}")
+                val += f" {o['unit']}" if o.get("unit") else ""
+            else:
+                val = "not in account.json"
+            out.append((e["key"], e["reason"], val))
+        return out
 
     def used_by(self):
         out = {}
@@ -564,6 +640,11 @@ class Repo:
                 card = self.decorate(eq, e.card_html(eq, tick=False, by_id=by_id))
                 body.append(f"<details><summary>{h(eq.record.get('title', eq.fn))} <code>{h(eq.id)}</code> library "
                             f"{h(eq.state)}</summary>{card}{self.cases_html(eq, block)}</details>")
+        rows = self.exempt_rows(block) if block else []
+        if rows:
+            body.append("<h2>Not equations (design selections)</h2><p class=\"mut\">Judged without a case; no tick box.</p><table><tr><th>key</th>"
+                        "<th>reason</th><th>value (account.json)</th></tr>" + "".join(
+                            f"<tr><td><code>{h(k)}</code></td><td>{h(r)}</td><td>{h(v)}</td></tr>" for k, r, v in rows) + "</table>")
         katex = KATEX.read_text(encoding="utf-8")
         assert "</script" not in katex
         note = ""
@@ -629,6 +710,11 @@ class Repo:
         out = self._with_cases(e.page_markdown(own, title), block) if own else [f"# {title}", "", "No equations of its own.", ""]
         if block and block in self.not_migrated:
             out += ["Not migrated: this block has no equation-cases.json yet.", ""]
+        rows = self.exempt_rows(block) if block else []
+        if rows:
+            out += ["## Not equations (design selections)", "", "Judged without a case; no tick box.", "",
+                    "| key | reason | value (account.json) |", "|---|---|---|"]
+            out += [f"| `{k}` | {r.replace('|', chr(92) + '|')} | {v} |" for k, r, v in rows] + [""]
         if libs:
             out += ["## Library equations called", "", "State from the library; stamp them in the library repo "
                     "(no tick, no stamp command here).", ""]
