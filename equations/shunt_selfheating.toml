@@ -24,17 +24,40 @@ t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature at which th
 side = { tex = '\mathrm{side}', meaning = "'hi' selects the largest resistance, any other value the smallest", unit = "1" }
 result = { tex = 'R', meaning = "resistance bound", unit = "ohm" }
 
+[equation.fixed_point_rise]
+title = "Self-heating rise of a resistive element: fixed point for any resistance model"
+kind = "derived"
+latex = [
+  'x_{0} = 0,\qquad x_{k+1} = \Theta\, I^{2}\, R\bigl(T_a + x_k\bigr)',
+  'x = x_{k+1}\ \text{at the first } k \text{ with } \lvert x_{k+1}-x_k\rvert < \delta,\qquad k < k_\mathrm{max}',
+  'c = \text{true if such a } k \text{ exists, false otherwise (then } x \text{ is the last iterate)}',
+]
+cite = "not a datasheet equation; Theta is an ESTIMATE supplied by the caller (derating curve of the part), R is the caller's resistance model"
+note = "ESTIMATE: the datasheet gives no thermal resistance or element temperature. r_of_t is a callable (a resistance model: any function of the element temperature in degC, in ohm), so this equation cannot appear as a case; its callers (rise, sh_elem) are cased. The stop and the cap are arguments here and named constants in each caller's record. Judgment call: returning (x, converged) lets one caller raise on non-convergence (rise) and the other fall through (sh_elem)."
+reuse_search = "find: fixed point self-heating rise theta resistance iteration element; found eq.shunt_selfheating.rise (INA229, the same iteration with the resistance model and constants fixed inside). Extracted from it; rise and TPS48000HighSideSwitch.sh_elem now call this."
+
+[equation.fixed_point_rise.symbols]
+i = { tex = 'I', meaning = "current through the element (magnitude)", unit = "A" }
+theta = { tex = '\Theta', meaning = "element-to-ambient thermal resistance (ESTIMATE)", unit = "degC/W" }
+ta = { tex = 'T_a', meaning = "ambient temperature", unit = "degC" }
+r_of_t = { tex = 'R(\cdot)', meaning = "resistance model: callable from element temperature (degC) to resistance (ohm)", unit = "ohm (function of degC)" }
+stop_degc = { tex = '\delta', meaning = "stop: an update smaller than this ends the iteration", unit = "degC" }
+max_iter = { tex = 'k_\mathrm{max}', meaning = "iteration cap", unit = "1" }
+"result.x" = { tex = 'x', meaning = "self-heating rise of the element above ambient (last iterate when not converged)", unit = "degC" }
+"result.converged" = { tex = 'c', meaning = "True when an update fell below the stop within the cap", unit = "1" }
+
 [equation.rise]
 title = "Self-consistent self-heating rise of a shunt (fixed point)"
 kind = "derived"
+extends = "eq.shunt_selfheating.fixed_point_rise"
 latex = [
-  'x_{k+1} = \Theta\, I^{2}\, R_\mathrm{side}\bigl(R_0,\,T_a + x_k\bigr)',
-  'x = \lim_{k\to\infty} x_k,\qquad \lvert x_{k+1}-x_k\rvert < 10^{-10}\,\mathrm{degC}',
+  'x = \mathrm{fixed\_point\_rise}\bigl(I,\,\Theta,\,T_a,\ R_\mathrm{side}(R_0,\,\cdot),\ \delta,\ k_\mathrm{max}\bigr),\qquad \delta = 10^{-10}\,\mathrm{degC},\ k_\mathrm{max} = 100',
+  'c = \text{false} \Rightarrow \text{error (the shunt fixed point must converge)}',
   'r = \bigl\lvert \Theta\, I^{2}\, R_\mathrm{side}(R_0,\,T_a + x) - x \bigr\rvert < 10^{-3}\,\mathrm{degC}',
 ]
-cite = "not a datasheet equation; Theta is an ESTIMATE from the WSK2512 derating curve (DS p.3, curve) supplied by the caller; R from r_bound"
+cite = "not a datasheet equation; extends fixed_point_rise. Changed terms: the resistance model is r_bound (largest or smallest of the four tolerance and TCR corners), the stop and cap are fixed (constants), non-convergence raises, and the residual r is checked. Theta is an ESTIMATE from the WSK2512 derating curve (DS p.3, curve) supplied by the caller"
 note = "ESTIMATE: the datasheet gives no thermal resistance or element temperature. Theta is the caller's estimate."
-reuse_search = "find: self-heating heating rise theta thermal element; none found (the rise is the block's ESTIMATE, not a library record). Uses r_bound of this module."
+reuse_search = "find: self-heating heating rise theta thermal element fixed point; found eq.shunt_selfheating.fixed_point_rise (called, not copied). Uses r_bound of this module as the resistance model."
 
 [equation.rise.symbols]
 i = { tex = 'I', meaning = "current through the shunt (magnitude)", unit = "A" }
@@ -51,8 +74,8 @@ side = { tex = '\mathrm{side}', meaning = "'hi' or 'lo' resistance bound (see r_
 "result.resid" = { tex = 'r', meaning = "fixed-point residual at x", unit = "degC" }
 
 [equation.rise.constants]
-stop_degc = { value = 1e-10, unit = "degC", basis = "fixed-point stop: an update smaller than this ends the iteration" }
-max_iter = { value = 100, unit = "1", basis = "iteration cap; a rise that does not converge within it raises RuntimeError" }
+stop_degc = { value = 1e-10, unit = "degC", basis = "fixed-point stop passed to fixed_point_rise: an update smaller than this ends the iteration" }
+max_iter = { value = 100, unit = "1", basis = "iteration cap passed to fixed_point_rise; a rise that does not converge within it raises RuntimeError" }
 resid_max_degc = { value = 1e-3, unit = "degC", basis = "accepted fixed-point residual; a residual not below it (or NaN) makes the function raise RuntimeError" }
 
 [equation.rise_at]

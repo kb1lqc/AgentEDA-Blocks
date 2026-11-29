@@ -53,6 +53,22 @@ from analysis.md_pdf import write_report
 from analysis._export import write_library_inputs
 from analysis import _bind
 
+from analysis import _eq
+import importlib.util as _ilu  # the equation modules are loaded by path under unique names: a bare `equations` import
+#   would resolve to this block's equations.py (a regular module beats the namespace package equations/ on sys.path)
+
+
+def _load_module(name, path):
+    spec = _ilu.spec_from_file_location(name, path)
+    mod = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+shunt_eq = _load_module("eq_shunt_selfheating_tps", REPO / "equations" / "shunt_selfheating.py")  # topic equations
+resistors_eq = _load_module("eq_resistors_tps", REPO / "equations" / "resistors.py")  # topic equations
+tps_eq = _load_module("tps48000_equations", REPO / "blocks" / "TPS48000HighSideSwitch" / "equations.py")  # block equations
+
 import numpy as np
 import matplotlib.pyplot as plt  # imported after lib, which selects the Agg backend
 
@@ -60,6 +76,7 @@ import matplotlib.pyplot as plt  # imported after lib, which selects the Agg bac
 def analyze(params_path=None, out=None, instance="TPS"):
     """Analyse one instance: params file in, values dict out; writes design-analysis.md, the charts and values.json to `out`.
     No work happens at import. Defaults: the bench params and docs folder."""
+    _eq.reset()  # the equation cases of this run only
     PARAMS_PATH = Path(params_path).resolve() if params_path else REPO / "benches" / "TPS48000HighSideSwitch" / "params.json"
     OUT = Path(out).resolve() if out else REPO / "benches" / "TPS48000HighSideSwitch" / "docs"
     INSTANCE = instance
@@ -207,31 +224,26 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
 
     def cap_factors(sel):
-        """(low, high) capacitance factors of a catalog part over the ambient range: tolerance x temperature. Not a DS equation.
-        X7R: tolerance and the full-range tc (+/-15 %, DS p.2) as fractions (library capacitance_worst_pct). C0G: tolerance and
-        the 25 to 125 degC coefficient (library capacitance_worst_ppm, dt = 0 to 15 for TA up to 40 degC); below 25 degC the
-        coefficient is not printed, so the Table A drift row at -10 degC bounds the 5 to 25 degC segment (ESTIMATE: monotonic
-        drift between the printed points assumed)."""
+        """(low, high) capacitance factors of a catalog part over the ambient range: tolerance x temperature (wrapper; the
+        numbers are equation TPS48000HighSideSwitch.cap_factors), with the text that says which rows the factors rest on."""
         tol, tc = sel.part.param("tolerance"), sel.part.param("tc")
+        d = None if sel.dielectric == "X7R" else sel.part.param("capdrift_m10_c0g")  # Table A drift row, C0G only
+        lo, hi = tps_eq.cap_factors(sel.dielectric, tol.min, tol.max, tc.min, tc.max, TA_MAX,
+                                    None if d is None else d.min, None if d is None else d.max)
         if sel.dielectric == "X7R":
-            lo = calc_cap(sel).capacitance_worst_pct(1.0, tol.min, tc.min)
-            hi = calc_cap(sel).capacitance_worst_pct(1.0, tol.max, tc.max)
             return lo, hi, "tolerance and tc (DS p.2, no DC-bias or aging loss)"
-        hot_lo = calc_cap(sel).capacitance_worst_ppm(1.0, tol.min, tc.min, TA_MAX - 25.0)
-        hot_hi = calc_cap(sel).capacitance_worst_ppm(1.0, tol.max, tc.max, TA_MAX - 25.0)
-        d = sel.part.param("capdrift_m10_c0g")
-        lo = min(hot_lo, (1 + tol.min) * (1 + d.min))
-        hi = max(hot_hi, (1 + tol.max) * (1 + d.max))
         return lo, hi, "tolerance, 30 ppm/degC to 40 degC and the -10 degC Table A drift row for 5 to 25 degC (ESTIMATE bound)"
-
-
-    def calc_cap(sel):
-        return sel.part.calc  # the selected catalog series (GCM188 or GCM21B)
 
 
     C1_LO, C1_HI, C_TXT = cap_factors(SEL_C1)
     CT_LO, CT_HI, _ = cap_factors(SEL_CT)
     CB_LO, CB_HI, CB_TXT = cap_factors(SEL_BST)
+    for _sel, _lo, _hi in ((SEL_C1, C1_LO, C1_HI), (SEL_BST, CB_LO, CB_HI)):  # the capacitor factors the timing and bootstrap results use
+        _tol, _tc = _sel.part.param("tolerance"), _sel.part.param("tc")
+        _d = None if _sel.dielectric == "X7R" else _sel.part.param("capdrift_m10_c0g")
+        _eq.case("TPS48000HighSideSwitch.cap_factors", args=dict(dielectric=_sel.dielectric, tol_min=_tol.min, tol_max=_tol.max, tc_min=_tc.min,
+                                                                 tc_max=_tc.max, ta_max=TA_MAX, d_min=None if _d is None else _d.min,
+                                                                 d_max=None if _d is None else _d.max), result=(_lo, _hi))
     C1_TOL = SEL_C1.part.param("tolerance")
     CAP_SMALL_TXT = (f"GCM188 {SMALL_DIEL} {SEL_C1.tolerance} (`{SEL_C1.mpn}`)"
                      + ("" if C_PREF_OK else f"; the preferred {P['c_small_dielectric']} {P['c_small_tolerance']} is NOT in the "
@@ -242,8 +254,9 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
 
     def erj_r_worst(r0, tol, tcr, t_c):
-        """Not a DS equation: ERJ-3EKF worst-case resistance: tolerance referenced to 20 degC, TCR referenced to 25 degC."""
-        return erj.calc.resistance_worst(r0, tol, 0.0, t_c, ERJ_TREF_TOL) * (1.0 + tcr * (t_c - ERJ_TREF_TCR))
+        """Not a DS equation (wrapper): ERJ-3EKF worst-case resistance: tolerance referenced to 20 degC, TCR referenced to
+        25 degC. Equation eq.resistors.erj_worst."""
+        return resistors_eq.erj_worst(r0, tol, tcr, t_c, ERJ_TREF_TOL, ERJ_TREF_TCR)
 
 
     _rf = wca(erj_r_worst, unit="ohm", r0=1.0, tol=erj.param("tol"), tcr=erj.param("tcr_10r_1m"), t_c=TA)
@@ -262,53 +275,46 @@ def analyze(params_path=None, out=None, instance="TPS"):
     THETA = (shl.param("derate_zero").typ - shl.param("derate_knee").typ) / P70  # K/W, ESTIMATE from the derating graph
     assert shl.param("res_range").min <= R0 <= shl.param("res_range").max, "rshunt outside the WSK2512-LOW range"
     MPN_SHUNT = shl.calc.mpn(R0, CODE)
-    RATED_SH = shl.calc.rated_power(ta_c=TA_MAX, **shl.inputs("rated_power")) * DERATE
+    RATED_SH = shunt_eq.rated_at(TA_MAX, derate=DERATE, **shl.inputs("rated_power"))  # equation eq.shunt_selfheating.rated_at
 
 
     def r_hi(t, bolp=BOLP, bolo=BOLO):
-        """Highest shunt resistance at element temperature t: tolerance, TCR (sign chosen to maximise), solder BOL. Not a DS equation."""
-        s = 1.0 if t >= T_REF else -1.0
-        return shl.calc.resistance_worst(R0, TOL_SH.max, s * TCR_SH.max, t, T_REF) + R0 * bolp + bolo
+        """Highest shunt resistance at element temperature t: tolerance, TCR (sign chosen to maximise), solder BOL. Not a DS
+        equation (wrapper). Equation TPS48000HighSideSwitch.r_hi."""
+        return tps_eq.r_hi(t, R0, TOL_SH.max, TCR_SH.max, T_REF, bolp, bolo)
 
 
     def r_lo(t, bolp=BOLP, bolo=BOLO):
-        s = 1.0 if t >= T_REF else -1.0
-        return shl.calc.resistance_worst(R0, TOL_SH.min, s * TCR_SH.min, t, T_REF) - R0 * bolp - bolo
+        """Lowest shunt resistance at element temperature t (wrapper). Equation TPS48000HighSideSwitch.r_lo."""
+        return tps_eq.r_lo(t, R0, TOL_SH.min, TCR_SH.min, T_REF, bolp, bolo)
 
 
     def sh_elem(i, ta, rfun=None):
-        """Element temperature at current i and ambient ta: x = THETA I^2 R(ta + x), fixed point (ESTIMATE, THETA from the curve)."""
-        rf = rfun or r_hi
-        x = 0.0
-        for _ in range(400):
-            xn = THETA * i * i * rf(ta + x)
-            if abs(xn - x) < 1e-9:
-                x = xn
-                break
-            x = xn
-        return ta + x
+        """Element temperature at current i and ambient ta (ESTIMATE, THETA from the curve); rfun is r_lo for the low-R unit,
+        anything else is not allowed (default r_hi). Wrapper. Equation TPS48000HighSideSwitch.sh_elem."""
+        assert rfun is None or rfun is r_lo
+        if rfun is r_lo:
+            return tps_eq.sh_elem(i, THETA, ta, R0, TOL_SH.min, TCR_SH.min, T_REF, BOLP, BOLO, "lo")
+        return tps_eq.sh_elem(i, THETA, ta, R0, TOL_SH.max, TCR_SH.max, T_REF, BOLP, BOLO, "hi")
 
 
     def trip_i_min(vmin, ta):
-        """Lowest current at which V(CS) can reach V(SCP) min: highest R at the self-heated element."""
-        i = vmin / r_hi(ta)
-        for _ in range(400):
-            i_new = vmin / r_hi(sh_elem(i, ta))
-            if abs(i_new - i) < 1e-12:
-                break
-            i = i_new
-        return i
+        """Lowest current at which V(CS) can reach V(SCP) min (wrapper). Equation TPS48000HighSideSwitch.trip_i_min."""
+        return tps_eq.trip_i_min(vmin, ta, THETA, R0, TOL_SH.max, TCR_SH.max, T_REF, BOLP, BOLO)
 
 
     def trip_i_max(vmax, ta):
-        """Highest current at which V(CS) stays below V(SCP) max: lowest R at its self-heated element (low-R heating)."""
-        i = vmax / r_lo(ta)
-        for _ in range(400):
-            i_new = vmax / r_lo(sh_elem(i, ta, r_lo))
-            if abs(i_new - i) < 1e-12:
-                break
-            i = i_new
-        return i
+        """Highest current at which V(CS) stays below V(SCP) max (wrapper). Equation TPS48000HighSideSwitch.trip_i_max."""
+        return tps_eq.trip_i_max(vmax, ta, THETA, R0, TOL_SH.min, TCR_SH.min, T_REF, BOLP, BOLO)
+
+
+    def sh_args(tol, tcr):
+        """Keyword arguments common to the shunt equations (r_hi, r_lo, sh_elem, trip_*): the design shunt, THETA, T_REF and the
+        solder-heat terms, with the tolerance and TCR of the chosen corner."""
+        return dict(r0=R0, tol=tol, tcr=tcr, t_ref_c=T_REF, bolp=BOLP, bolo=BOLO)
+
+
+    SH_HI, SH_LO = sh_args(TOL_SH.max, TCR_SH.max), sh_args(TOL_SH.min, TCR_SH.min)
 
 
     # ---- FET model (ESTIMATE where noted) ----
@@ -326,38 +332,22 @@ def analyze(params_path=None, out=None, instance="TPS"):
     assert abs(fet.param("vgs_th").typ - 3.15) < 1e-9
 
 
+    FET_ARGS = dict(rds10=RDS10, g25=G25, g175=G175, norm=NORM)  # the Rds(on) model arguments of the FET equations
+
+
     def rds8(tj):
-        """Rds(on) at the minimum gate drive 8.24 V and junction temperature tj. ESTIMATE, not a DS equation: the bounded 10 V
-        row `rds_on_10v` max x the Tj curve (Diagram 10, typical) x the typical-ratio g = Rds(8.24 V)/Rds(10 V) interpolated
-        between 25 and 175 degC. Only the 10 V maximum is a bound."""
-        tc = min(max(tj, 25.0), 175.0)
-        g = G25 + (G175 - G25) * (tc - 25.0) / 150.0
-        xs, ys = zip(*NORM)
-        return RDS10 * float(np.interp(tj, xs, ys)) * g
+        """Rds(on) at the minimum gate drive 8.24 V and junction temperature tj (ESTIMATE, wrapper). Equation TPS48000HighSideSwitch.rds8."""
+        return tps_eq.rds8(tj, **FET_ARGS)
 
 
     def tj_steady(i, ta):
-        """Self-consistent Tj = ta + RthJA I^2 Rds8(Tj) (bisection). ESTIMATE through rds8."""
-        f = lambda t: ta + RTHJA * i * i * rds8(t) - t
-        lo, hi = ta, 1000.0
-        if f(lo) <= 0:
-            return lo
-        for _ in range(200):
-            mid = 0.5 * (lo + hi)
-            lo, hi = (mid, hi) if f(mid) > 0 else (lo, mid)
-        return 0.5 * (lo + hi)
+        """Self-consistent Tj = ta + RthJA I^2 Rds8(Tj) (ESTIMATE, wrapper). Equation TPS48000HighSideSwitch.tj_steady."""
+        return tps_eq.tj_steady(i, ta, RTHJA, **FET_ARGS)
 
 
     def zth_v(t):
-        """ZthJC step response (ESTIMATE, DS Diagram 5 single-pulse curve rows): log-log between rows; below 10 us the 10 us
-        value; from 100 ms the RthJC max. Vectorised."""
-        t = np.asarray(t, float)
-        out = np.zeros_like(t)
-        pos = t > 0
-        tt = np.clip(t[pos], ZT_T[0], None)
-        z = np.exp(np.interp(np.log(tt), np.log(ZT_T), np.log(ZT_Z)))
-        out[pos] = np.where(tt >= ZT_T[-1], RTHJC, z)
-        return out
+        """ZthJC step response (ESTIMATE, wrapper), vectorised. Equation TPS48000HighSideSwitch.zth_v."""
+        return tps_eq.zth_v(t, ZT_T, ZT_Z, RTHJC)
 
 
     # ---- unit helpers ----
@@ -436,39 +426,17 @@ def analyze(params_path=None, out=None, instance="TPS"):
     I_EN, I_OV = tps.param("i_en").max, tps.param("i_ov").max  # no MIN printed: used at both signs and at all VIN (conservative)
 
 
-    def nodes(vin, r1, r2, r3, iu, io):
-        """KCL at the EN/UVLO and OV nodes (iu, io: current drawn out of the node into the pin). Arrays allowed."""
-        a, b, c = 1 / r1, 1 / r2, 1 / r3
-        m11, m12, m21, m22 = a + b, -b, b, -(b + c)
-        q1, q2 = a * vin - iu, io
-        det = m11 * m22 - m12 * m21
-        return (q1 * m22 - m12 * q2) / det, (m11 * q2 - m21 * q1) / det
-
-
-    def trip_vin(vth, node, r, iu, io):
-        v0, v1 = nodes(0.0, *r, iu, io), nodes(1.0, *r, iu, io)
-        k = 0 if node == "u" else 1
-        return (vth - v0[k]) / (v1[k] - v0[k])
+    WIN_KEYS = ("uvr", "uvf", "ovr", "ovf")
 
 
     def windows(r1, r2, r3, f_lo=None, f_hi=None, bol=None):
-        """(min, max) of the four trips over all corners; r1..r3 may be numpy arrays (candidates)."""
+        """(min, max) of the four trips over all corners; r1..r3 may be numpy arrays (candidates). Wrapper: the equation is
+        TPS48000HighSideSwitch.windows; the defaults are the ERJ-3EKF factors and BOL of this design."""
         bol = BOL_ERJ if bol is None else bol  # ERJ-3EKF solder-heat BOL (both signs) is part of every judged window
         f_lo = (RF_LO - bol) if f_lo is None else f_lo
         f_hi = (RF_HI + bol) if f_hi is None else f_hi
-        r1, r2, r3 = (np.asarray(x, float) for x in (r1, r2, r3))
-        acc = {k: [None, None] for k in ("uvr", "uvf", "ovr", "ovf")}
-        ths = {"uvr": ("u", UVR), "uvf": ("u", UVF), "ovr": ("o", OVR), "ovf": ("o", OVF)}
-        for f in itertools.product((f_lo, f_hi), repeat=3):
-            r = (r1 * f[0], r2 * f[1], r3 * f[2])
-            for su, so in itertools.product((-1, 1), repeat=2):
-                for name, (node, par) in ths.items():
-                    for vth in (par.min, par.max):
-                        v = trip_vin(vth, node, r, su * I_EN, so * I_OV)
-                        lo, hi = acc[name]
-                        acc[name][0] = v if lo is None else np.minimum(lo, v)
-                        acc[name][1] = v if hi is None else np.maximum(hi, v)
-        return acc
+        return dict(zip(WIN_KEYS, tps_eq.windows(r1, r2, r3, f_lo, f_hi, (UVR.min, UVR.max), (UVF.min, UVF.max),
+                                                 (OVR.min, OVR.max), (OVF.min, OVF.max), I_EN, I_OV)))
 
 
     def e96_values(lo, hi):
@@ -523,20 +491,17 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
 
     def pin_voltages(vbus):
-        """EN/UVLO and OV node voltages and R_top dissipation at a bus voltage, over all corners and leakage signs."""
-        vu, vo, pr = [], [], []
-        for f in itertools.product((RF_LO, RF_HI), repeat=3):
-            r = tuple(x * y for x, y in zip(R_DIV, f))
-            for su, so in itertools.product((-1, 1), repeat=2):
-                a, b = nodes(vbus, *r, su * I_EN, so * I_OV)
-                vu.append(a)
-                vo.append(b)
-                pr.append(((vbus - a) ** 2 / r[0], vbus - a))
-        return (min(vu), max(vu)), (min(vo), max(vo)), max(p[0] for p in pr), max(p[1] for p in pr)
+        """EN/UVLO and OV node voltages and R_top dissipation at a bus voltage (wrapper). Equation TPS48000HighSideSwitch.pin_voltages."""
+        return tps_eq.pin_voltages(vbus, R_DIV, RF_LO, RF_HI, I_EN, I_OV)
 
 
     PIN40 = pin_voltages(VBUS_HI)
     PIN12 = pin_voltages(VBUS_BENCH)
+    _eq.case("TPS48000HighSideSwitch.pin_voltages", args=dict(vbus=VBUS_HI, r_div=R_DIV, rf_lo=RF_LO, rf_hi=RF_HI, i_en=I_EN, i_ov=I_OV), result=PIN40)
+    _eq.case("TPS48000HighSideSwitch.windows", args=dict(r1=R_DIV[0], r2=R_DIV[1], r3=R_DIV[2], f_lo=RF_LO - BOL_ERJ, f_hi=RF_HI + BOL_ERJ,
+                                                         uvr=(UVR.min, UVR.max), uvf=(UVF.min, UVF.max), ovr=(OVR.min, OVR.max), ovf=(OVF.min, OVF.max),
+                                                         i_en=I_EN, i_ov=I_OV),
+             result=tuple(W[k] for k in WIN_KEYS))  # the judged windows: uvlo_rise_max_v and ov_rise_min_v are W["uvr"][1] and W["ovr"][0]
 
     # %% [markdown]
     # ## 5. Trip window and soft shorts
@@ -554,17 +519,22 @@ def analyze(params_path=None, out=None, instance="TPS"):
     TRIP_MIN_TA = min(TA_GRID, key=lambda ta: trip_i_min(VSCP_MIN, ta))
     TRIP_MAX = max(trip_i_max(VSCP_MAX, ta) for ta in TA_GRID)
     TRIP_MAX_TA = max(TA_GRID, key=lambda ta: trip_i_max(VSCP_MAX, ta))
+    _eq.case("TPS48000HighSideSwitch.trip_i_min", args=dict(vmin=VSCP_MIN, ta=TRIP_MIN_TA, theta=THETA, **SH_HI), result=TRIP_MIN, key="trip_min_a")
+    _eq.case("TPS48000HighSideSwitch.trip_i_max", args=dict(vmax=VSCP_MAX, ta=TRIP_MAX_TA, theta=THETA, **SH_LO), result=TRIP_MAX, key="trip_max_a")
     TRIP_MIN_ELEM = sh_elem(TRIP_MIN, TRIP_MIN_TA)
-    TRIP_MAX_ELEM = sh_elem(TRIP_MAX, TRIP_MAX_TA, r_lo)
+    TRIP_MAX_ELEM = _eq.case("TPS48000HighSideSwitch.sh_elem", args=dict(i=TRIP_MAX, theta=THETA, ta=TRIP_MAX_TA, side="lo", **SH_LO),
+                             result=sh_elem(TRIP_MAX, TRIP_MAX_TA, r_lo))
     TRIP_NOM = VSCP.typ / R0  # not a bound: nominal
     TRIP_MARGIN = TRIP_MIN - I_DES
     # highest non-tripping current: the highest current that some unit does not trip on (low-R corner, V(SCP) max)
     I_NT = TRIP_MAX
     TE_NT = sh_elem(I_NT, TA_MAX)
-    P_NT_JUDGED = I_NT ** 2 * r_hi(TE_NT)  # worst-case R_hi at the self-heated element (a bound mixing corners)
+    P_NT_JUDGED = _eq.case("TPS48000HighSideSwitch.shunt_power", args=dict(i=I_NT, r=r_hi(TE_NT)), result=tps_eq.shunt_power(I_NT, r_hi(TE_NT)),
+                           key="soft_shunt_w")  # worst-case R_hi at the self-heated element (a bound mixing corners)
     TE_NT_LO = sh_elem(I_NT, TA_MAX, r_lo)
-    P_NT_SAME = I_NT ** 2 * r_lo(TE_NT_LO)  # one unit: the low-R unit that does not trip at I_NT
-    TJ_NT = tj_steady(I_NT, TA_MAX)
+    P_NT_SAME = tps_eq.shunt_power(I_NT, r_lo(TE_NT_LO))  # one unit: the low-R unit that does not trip at I_NT
+    TJ_NT = _eq.case("TPS48000HighSideSwitch.tj_steady", args=dict(i=I_NT, ta=TA_MAX, rthja=RTHJA, **FET_ARGS), result=tj_steady(I_NT, TA_MAX),
+                     key="soft_fet_tj_c")
     RDS_NT = rds8(TJ_NT)
     SOFT_P_MARGIN = RATED_SH - P_NT_JUDGED
     SOFT_TJ_MARGIN = TJMAX - TJ_NT
@@ -575,13 +545,18 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
     # %%
     TJ_DES = {ta: tj_steady(I_DES, ta) for ta in (TA_MIN, TA_MAX)}
-    RDS_DES = rds8(TJ_DES[TA_MAX])
+    _eq.case("TPS48000HighSideSwitch.tj_steady", args=dict(i=I_DES, ta=TA_MAX, rthja=RTHJA, **FET_ARGS), result=TJ_DES[TA_MAX], key="fet_tj_des_c")
+    RDS_DES = _eq.case("TPS48000HighSideSwitch.rds8", args=dict(tj=TJ_DES[TA_MAX], **FET_ARGS), result=rds8(TJ_DES[TA_MAX]))
     P_FET_DES = I_DES ** 2 * RDS_DES
     TC_DES = TJ_DES[TA_MAX] - P_FET_DES * RTHJC  # case temperature at the steady point (max ambient)
     TE_DES = {ta: sh_elem(I_DES, ta) for ta in (TA_MIN, TA_MAX)}
+    _eq.case("TPS48000HighSideSwitch.sh_elem", args=dict(i=I_DES, theta=THETA, ta=TA_MAX, side="hi", **SH_HI), result=TE_DES[TA_MAX], key="shunt_elem_des_c")
     R_SH_DES = {ta: r_hi(TE_DES[ta]) for ta in (TA_MIN, TA_MAX)}
-    P_SH_DES = {ta: I_DES ** 2 * R_SH_DES[ta] for ta in (TA_MIN, TA_MAX)}
+    _eq.case("TPS48000HighSideSwitch.r_hi", args=dict(t=TE_DES[TA_MAX], **SH_HI), result=R_SH_DES[TA_MAX])
+    P_SH_DES = {ta: tps_eq.shunt_power(I_DES, R_SH_DES[ta]) for ta in (TA_MIN, TA_MAX)}
+    _eq.case("TPS48000HighSideSwitch.shunt_power", args=dict(i=I_DES, r=R_SH_DES[TA_MAX]), result=P_SH_DES[TA_MAX], key="shunt_p_des_w")
     V_SH_DES_MAX = max(I_DES * R_SH_DES[ta] for ta in R_SH_DES)
+    _eq.case("TPS48000HighSideSwitch.r_lo", args=dict(t=TA_MAX, **SH_LO), result=r_lo(TA_MAX))
     MWV = shl.calc.max_working_voltage(RATED_SH, r_lo(TA_MAX))  # lowest rated working voltage (lowest R)
     DROP = {ta: I_DES * (R_SH_DES[ta] + rds8(TJ_DES[ta])) for ta in (TA_MIN, TA_MAX)}
     TE_DES_MARGIN = T_ELEM_LIMIT - TE_DES[TA_MAX]
@@ -610,13 +585,13 @@ def analyze(params_path=None, out=None, instance="TPS"):
     R1_LO, R1_HI = R1G * RF_LO, R1G * RF_HI
 
 
-    def slew_rate(vbst, c1, r1):
-        """Gate ramp slew rate dV/dt of BUS_OUT: DS eq. 3 solved for IINRUSH / CLOAD: 0.63 V(BST-SRC) / (R1 C1)."""
-        return 0.63 * vbst / (r1 * c1)
+    slew_rate = tps_eq.slew_rate  # DS eq. 3 solved for IINRUSH / CLOAD (equation TPS48000HighSideSwitch.slew_rate); no design globals
 
 
     C1_N, C1_MIN, C1_MAX = C1G, C1G * C1_LO, C1G * C1_HI
     SLEW = {"slow": slew_rate(VBST.min, C1_MAX, R1_HI), "typ": slew_rate(VBST.typ, C1_N, R1G), "fast": slew_rate(VBST.max, C1_MIN, R1_LO)}
+    for _vbst, _c1, _r1, _key in ((VBST.min, C1_MAX, R1_HI, "slow"), (VBST.max, C1_MIN, R1_LO, "fast")):  # the two ramp corners that bound the inrush
+        _eq.case("TPS48000HighSideSwitch.slew_rate", args=dict(vbst=_vbst, c1=_c1, r1=_r1), result=SLEW[_key])
     INRUSH = {k: CL * s for k, s in SLEW.items()}
     INRUSH_NOTOL = {"min": CL * slew_rate(VBST.min, C1_N, R1G), "typ": CL * slew_rate(VBST.typ, C1_N, R1G),
                     "max": CL * slew_rate(VBST.max, C1_N, R1G)}
@@ -630,84 +605,12 @@ def analyze(params_path=None, out=None, instance="TPS"):
     SOA25 = {lab: [(float(v), fet.param(f"soa_tc25_{lab}_{v}v").typ) for v in vs] for _, lab, vs in SOA_LAY25}
 
 
-    def loglog(pts, x):
-        xs = [p[0] for p in pts]
-        i = min(max(int(np.searchsorted(xs, x, side="right")) - 1, 0), len(xs) - 2)
-        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
-        return y0 * (x / x0) ** (math.log(y1 / y0) / math.log(x1 / x0))
-
-
-    def soa_rect(table, lay, vds, tp):
-        """ID limit (ESTIMATE, curve rows, typical only) at VDS for pulse width tp: log-log in VDS per line, then log-log in tp
-        between the bracketing lines that cover VDS. Returns (ID or None, note)."""
-        avail = []
-        for w, lab, _ in lay:
-            pts = table.get(lab)
-            if pts is None or w == math.inf or vds < pts[0][0] or vds > pts[-1][0]:
-                continue
-            avail.append((w, loglog(pts, vds)))
-        if not avail:
-            return None, "no line covers VDS"
-        if tp <= avail[0][0]:
-            return avail[0][1], "shorter than the first line: first line used"
-        if tp >= avail[-1][0]:
-            if tp > 10 * avail[-1][0]:
-                return None, "pulse more than a decade longer than the longest line covering VDS: not applicable"
-            return avail[-1][1], "within a decade beyond the last finite line: that line used"
-        for (w0, y0), (w1, y1) in zip(avail, avail[1:]):
-            if w0 <= tp <= w1:
-                return loglog([(w0, y0), (w1, y1)], tp), "log-log between lines"
-        raise AssertionError
-
-
-    def ramp_power(vb, s, load, t):
-        """Power and FET current during the ramp (vectorised in t): constant-current or resistive load from t = 0."""
-        t = np.asarray(t, float)
-        vout = np.minimum(s * t, vb)
-        iload = I_DES * np.ones_like(t) if load == "CC" else I_DES * vout / vb
-        i = iload + CL * s
-        return (vb - vout) * i, i
-
-
-    def run_case(vb, s, load, base, n=200, m=200):
-        """Causal superposition Tj(t) = base + sum dP_k ZthJC(t - t_k) (ESTIMATE; step response = single-pulse curve). Ramp: P per
-        step is the maximum of its end values. After the ramp the FET carries the design current: P = I^2 Rds8(Tj)."""
-        T = vb / s
-        edges = np.linspace(0.0, T, n + 1)
-        p_edge, _ = ramp_power(vb, s, load, edges)
-        p_step = np.maximum(p_edge[:-1], p_edge[1:])
-        ts = list(edges[:-1])
-        dp = list(np.diff(np.concatenate([[0.0], p_step])))
-        tj_pk, pprev, tj = base, p_step[-1], base
-        for k in range(n):
-            tj = base + float(np.dot(dp[: k + 1], zth_v(edges[k + 1] - np.array(ts[: k + 1]))))
-            tj_pk = max(tj_pk, tj)
-        tprev = T
-        for k in range(1, m + 1):
-            t1 = T + 1e-6 * (1e6 ** (k / m))
-            pss = I_DES ** 2 * rds8(tj)
-            ts.append(tprev)
-            dp.append(pss - pprev)
-            pprev = pss
-            tj = base + float(np.dot(dp, zth_v(t1 - np.array(ts))))
-            tj_pk = max(tj_pk, tj)
-            tprev = t1
-        return tj_pk, float(p_step.max())
-
-
     def evaluate(vb, s, load, base=TA_MAX):
-        T = vb / s
-        tj, pmax = run_case(vb, s, load, base)
-        ts_ = np.linspace(0, T, 4001)
-        pk, ik = ramp_power(vb, s, load, ts_)
-        pmax = max(pmax, float(pk.max()))
-        ieq = pmax / vb
-        r125, n125 = soa_rect(SOA125, SOA_LAY125, vb, T)
-        r25, n25 = soa_rect(SOA25, SOA_LAY25, vb, T)
-        energy = float(np.sum(0.5 * (pk[:-1] + pk[1:]) * np.diff(ts_)))
-        ok_tj, ok_soa = tj <= TJMAX, (r125 is not None) and ieq <= r125
-        return dict(vb=vb, s=s, T=T, tj=tj, pmax=pmax, ieq=ieq, r125=r125, r25=r25, ok_tj=ok_tj, ok_soa=ok_soa,
-                    ok_soa25=(r25 is not None) and ieq <= r25, ipk=float(ik.max()), e=energy, ok=ok_tj and ok_soa)
+        """One turn-on case (ESTIMATE, wrapper): the equation TPS48000HighSideSwitch.evaluate (which runs run_case, ramp_power and
+        soa_rect) as the dict the report reads; ok = peak Tj and SOA both pass."""
+        tj, pmax, ieq, r125, r25, ipk, energy, ok_tj, ok_soa, ok_soa25 = tps_eq.evaluate(vb, s, load, base, TJMAX, I_DES, CL, RDS10, G25, G175, NORM, ZT_T, ZT_Z, RTHJC, SOA125, SOA_LAY125, SOA25, SOA_LAY25)
+        return dict(vb=vb, s=s, T=vb / s, tj=tj, pmax=pmax, ieq=ieq, r125=r125, r25=r25, ok_tj=ok_tj, ok_soa=ok_soa,
+                    ok_soa25=ok_soa25, ipk=ipk, e=energy, ok=ok_tj and ok_soa)
 
 
     T_DRV_NOMINAL = calc.t_drv_en(CBST, tps.param("v_bst_uvlor").max, tps.param("i_bst").min)  # nominal CBST, worst UVLO and I(BST)
@@ -734,22 +637,27 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
 
     def largest_pass(rows):
-        """Largest grid VBUS such that every grid point from VBUS_LO up to it passes (contiguous). None if the first fails."""
-        last = None
-        for r in rows:
-            if not r["ok"]:
-                break
-            last = r["vb"]
-        return last
+        """Largest grid VBUS such that every grid point from VBUS_LO up to it passes (wrapper). Equation TPS48000HighSideSwitch.largest_pass."""
+        return tps_eq.largest_pass([r["vb"] for r in rows], [r["ok"] for r in rows])
 
 
     PASS_V = {k: largest_pass(v) for k, v in SWEEP.items()}
     V_PASS_ALL = min(v for v in PASS_V.values() if v is not None) if all(v is not None for v in PASS_V.values()) else None
     MONO = all(not (r["ok"] and not prev["ok"]) for rows in SWEEP.values() for prev, r in zip(rows, rows[1:]))
+    _k_pass = min(PASS_V, key=lambda k: -math.inf if PASS_V[k] is None else PASS_V[k])  # the sweep that sets the largest passing voltage
+    _eq.case("TPS48000HighSideSwitch.largest_pass", args=dict(vbs=[r["vb"] for r in SWEEP[_k_pass]], oks=[r["ok"] for r in SWEEP[_k_pass]]),
+             result=PASS_V[_k_pass], key="turnon_max_pass_v" if PASS_V[_k_pass] == V_PASS_ALL else None)
     TURN_OK = all(r["ok"] for r in TURN.values())
     TURN_HOT_OK = all(r["ok"] for r in TURN_HOT.values())
     TJ_TURN_MAX = max(r["tj"] for r in TURN.values())
     SOA_RATIO = max(r["ieq"] / r["r125"] for r in TURN.values())
+    SOA_ARGS = dict(base=TA_MAX, tjmax=TJMAX, i_des=I_DES, cl=CL, **FET_ARGS, zt_t=list(ZT_T), zt_z=list(ZT_Z), rthjc=RTHJC, soa125=SOA125,
+                    lay125=SOA_LAY125, soa25=SOA25, lay25=SOA_LAY25)  # the turn-on equation arguments common to every case
+    for _name, _pick in (("tj", lambda r: r["tj"]), ("ieq", lambda r: r["ieq"] / r["r125"])):  # the worst corner of the two judged turn-on numbers
+        _load, _cname, _vb = max(TURN, key=lambda k: _pick(TURN[k]))
+        _r = TURN[(_load, _cname, _vb)]
+        _eq.case("TPS48000HighSideSwitch.evaluate", args=dict(vb=_vb, s=CORNERS[_cname], load=_load, **SOA_ARGS),
+                 result=(_r["tj"], _r["pmax"], _r["ieq"], _r["r125"], _r["r25"], _r["ipk"], _r["e"], _r["ok_tj"], _r["ok_soa"], _r["ok_soa25"]))
     TURN_TJ_MARGIN = TJMAX - TJ_TURN_MAX
 
     # %% [markdown]
@@ -760,20 +668,20 @@ def analyze(params_path=None, out=None, instance="TPS"):
     VTMR = tps.param("v_tmr_sc")
 
 
-    def tsc_eq8(c, r, i):
-        """Latch-off delay tSC from DS eq. 8, solved for tSC: eq. 8 is linear in tSC, so tSC = C / ctmr_latch(tSC = 1 s)."""
-        return c / calc.ctmr_latch(1.0, r, i)
-
-
-    def tsc_ext(c, r, i, v):
-        """Not a DS equation: eq. 8 with the TMR threshold V(TMR_SC) as a variable instead of the printed 1.1 V."""
-        return c * r * math.log(1.0 / (1.0 - v / (r * i)))
+    tsc_eq8 = tps_eq.tsc_eq8  # DS eq. 8 solved for tSC (equation TPS48000HighSideSwitch.tsc_eq8); no design globals
+    tsc_ext = tps_eq.tsc_ext  # eq. 8 with V(TMR_SC) as a variable (equation TPS48000HighSideSwitch.tsc_ext)
 
 
     TSC_CS = [(CTMR * f, RTMR * rf, i) for f in (CT_LO, CT_HI) for rf in (RF_LO, RF_HI) for i in (ITMR.min, ITMR.max)]
     TSC_EQ8 = (min(tsc_eq8(*c) for c in TSC_CS), max(tsc_eq8(*c) for c in TSC_CS))
     TSC_NOM = tsc_eq8(CTMR, RTMR, ITMR.typ)
+    for _pick in (min, max):  # both ends of the eq. 8 range
+        _c = _pick(TSC_CS, key=lambda c: tsc_eq8(*c))
+        _eq.case("TPS48000HighSideSwitch.tsc_eq8", args=dict(c=_c[0], r=_c[1], i=_c[2]), result=tsc_eq8(*_c))
     TSC_EXT = (min(tsc_ext(c, r, i, VTMR.min) for c, r, i in TSC_CS), max(tsc_ext(c, r, i, VTMR.max) for c, r, i in TSC_CS))
+    for _pick, _v in ((min, VTMR.min), (max, VTMR.max)):  # both ends of the extended equation, each with its own threshold
+        _c = _pick(TSC_CS, key=lambda c: tsc_ext(c[0], c[1], c[2], _v))
+        _eq.case("TPS48000HighSideSwitch.tsc_ext", args=dict(c=_c[0], r=_c[1], i=_c[2], v=_v), result=tsc_ext(_c[0], _c[1], _c[2], _v))
     T_OFF_DELAY = tps.param("t_sc_hard").max  # s, comparator to PD falling (C(TMR) open): turn-off delay assumed after the timer
     T_FAULT = TSC_EXT[1] + T_OFF_DELAY  # s, longest time at the fault current (bounding)
     TJ0_SOFT = TJ_NT  # FET Tj before the fault if it follows a sustained soft short (highest non-tripping current)
@@ -781,34 +689,26 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
 
     def tj_fault_end(i, z, tj0):
-        """Tj at the end of the fault: Tj = Tj0 + I^2 Z Rds8(Tj) (fixed point, damped). FET assumed fully enhanced (ESTIMATE)."""
-        t = tj0
-        for _ in range(3000):
-            tn = tj0 + i * i * z * rds8(t)
-            if tn > 2000.0 or abs(tn - t) < 1e-9:
-                return tn
-            t = 0.5 * (t + tn)
-        return t
+        """Tj at the end of the fault (ESTIMATE, wrapper). Equation TPS48000HighSideSwitch.tj_fault_end."""
+        return tps_eq.tj_fault_end(i, z, tj0, **FET_ARGS)
 
 
     Z_FAULT = float(zth_v([T_FAULT])[0])
+    _eq.case("TPS48000HighSideSwitch.zth_v", args=dict(t=T_FAULT, zt_t=list(ZT_T), zt_z=list(ZT_Z), rthjc=RTHJC), result=Z_FAULT)
     TJ_FAULT = {"design": tj_fault_end(I_FAULT, Z_FAULT, TJ0_DES), "soft": tj_fault_end(I_FAULT, Z_FAULT, TJ0_SOFT)}
+    _eq.case("TPS48000HighSideSwitch.tj_fault_end", args=dict(i=I_FAULT, z=Z_FAULT, tj0=TJ0_SOFT, **FET_ARGS), result=TJ_FAULT["soft"], key="fault_tj_c")
 
 
-    def bisect_max(pred, lo=0.0, hi=5000.0):
-        for _ in range(100):
-            mid = 0.5 * (lo + hi)
-            lo, hi = (mid, hi) if pred(mid) else (lo, mid)
-        return lo
-
-
-    I_FAULT_LIMIT = bisect_max(lambda i: tj_fault_end(i, Z_FAULT, TJ0_SOFT) <= TJMAX)
+    I_FAULT_LIMIT = _eq.case("TPS48000HighSideSwitch.i_fault_limit", args=dict(z=Z_FAULT, tj0=TJ0_SOFT, tjmax=TJMAX, **FET_ARGS),
+                             result=tps_eq.i_fault_limit(Z_FAULT, TJ0_SOFT, TJMAX, **FET_ARGS), key="fault_i_limit_a")
     IDP = fet.param("id_pulse").max
     IDP_MARGIN = IDP - I_FAULT
-    R_SH_FAULT = r_hi(TA_MAX)  # no self-heating during the fault, highest R at 40 degC
-    P_SH_FAULT = I_FAULT ** 2 * R_SH_FAULT
+    R_SH_FAULT = _eq.case("TPS48000HighSideSwitch.r_hi", args=dict(t=TA_MAX, **SH_HI), result=r_hi(TA_MAX))  # no self-heating during the fault, highest R at 40 degC
+    P_SH_FAULT = tps_eq.shunt_power(I_FAULT, R_SH_FAULT)
     E_SH_FAULT = P_SH_FAULT * T_FAULT
-    V_CS_FAULT = I_FAULT * R_SH_FAULT
+    V_CS_RANGE = tps_eq.cs_pair_range_v(I_FAULT, R_SH_FAULT)  # equation TPS48000HighSideSwitch.cs_pair_range_v
+    V_CS_FAULT = V_CS_RANGE[1]
+    _eq.case("TPS48000HighSideSwitch.cs_pair_range_v", args=dict(i_fault=I_FAULT, r_fault=R_SH_FAULT), result=V_CS_RANGE, key="v_abs_cs_pair")
     CS_PAIR = tps.param("abs_cs_pair")
     VBR = fet.param("vbr_dss").min
     EAS = fet.param("eas").max
@@ -816,13 +716,14 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
 
     def e_aval(l, i, vb):
-        """Not a DS equation: ideal-clamp avalanche energy E = 0.5 L I^2 x V(BR)/(V(BR) - VBUS) (clamp at V(BR) min, loop inductance
-        L only; energy stored in the load and PSU capacitance excluded)."""
-        return 0.5 * l * i * i * VBR / (VBR - vb)
+        """Ideal-clamp avalanche energy (wrapper). Equation TPS48000HighSideSwitch.e_aval."""
+        return tps_eq.e_aval(l, i, vb, VBR)
 
 
     E_AV = {(l, i, vb): e_aval(l, i, vb) for l in L_LEAD for i in (I_FAULT, TRIP_MAX) for vb in (VBUS_BENCH, VBUS_HI)}
     E_AV_MAX = max(E_AV.values())
+    _l, _i, _vb = max(E_AV, key=E_AV.get)  # the worst case of the sweep
+    _eq.case("TPS48000HighSideSwitch.e_aval", args=dict(l=_l, i=_i, vb=_vb, vbr=VBR), result=E_AV_MAX)
     I_SAT = fet.param("ioutput_tj25_vgs8v_vds5v").typ  # typical only
 
     # %% [markdown]
@@ -833,7 +734,9 @@ def analyze(params_path=None, out=None, instance="TPS"):
     VG_GOOD = tps.param("v_g_good")
     GATE_OVERLAP = VG_GOOD.max - VG_ON.min  # V; positive = the corners overlap
     VBST_OFF = tps.param("v_bst_src_off")
-    VBST_REG_MAX = max(VBST_OFF.max, VG_ON.max, VBST.max)  # highest charge-pump voltage in any row
+    V_VGS_RANGE = tps_eq.vgs_range_v(VBST_OFF.max, VG_ON.max, VBST.max)  # equation TPS48000HighSideSwitch.vgs_range_v
+    VBST_REG_MAX = V_VGS_RANGE[1]  # highest charge-pump voltage in any row
+    _eq.case("TPS48000HighSideSwitch.vgs_range_v", args=dict(v_off_max=VBST_OFF.max, v_on_max=VG_ON.max, v_bst_max=VBST.max), result=V_VGS_RANGE, key="v_vgs")
     # C1 returns to GND (DS Fig 7-4 p.15): the gate sits at SRC + V(BST-SRC) when enhanced, so C1 sees the bus maximum
     # plus the charge-pump maximum (eq. 3 / eq. 4 sizing, DS p.16). Not a DS equation: a worst-case sum.
     V_C1_MAX = VBUS_HI + VBST_OFF.max  # V, gate to GND
@@ -1498,13 +1401,17 @@ def analyze(params_path=None, out=None, instance="TPS"):
                 f"{ZL_VERSION} "
                 "(ZL_VERSION in analysis/_zl.py). The pin-pair v_<key> configs and FET curve rows are in these releases "
                 "(before the release: dev commit f563e7e and feat/isc035-soa @ 0426982).")
-    VSENSE_MAX = math.ceil(round(I_NT * r_hi(TE_NT) * 1e4, 6)) / 1e4  # V, rounded UP to 0.1 mV
+    VSENSE_MAX = _eq.case("TPS48000HighSideSwitch.vsense_max_v", args=dict(v_v=I_NT * r_hi(TE_NT)), result=tps_eq.vsense_max_v(I_NT * r_hi(TE_NT)),
+                          key="vsense_max")  # V, rounded UP to 0.1 mV
     IR125 = 10e9  # ohm: `ir_125c_c0g` 'more than 10000 Mohm' of the series reference part (row restricted to GCM1885C1H101GA16): ASSUMED for the 6.8 nF part
     I_LEAK_C1 = V_C1_MAX / IR125
-    V_RDAMP_DC = max(1e-7, math.ceil(I_LEAK_C1 * R2G * 1e7) / 1e7)  # V
+    V_RDAMP_DC = _eq.case("TPS48000HighSideSwitch.rdamp_dc_v", args=dict(v_c1_max_v=V_C1_MAX, ir_ohm=IR125, r2_ohm=R2G),
+                          result=tps_eq.rdamp_dc_v(V_C1_MAX, IR125, R2G), key="v_rdamp_across")  # V
+    V_VDS_RANGE = tps_eq.vds_range_v(fet.param("vsd").max, VBUS_HI)  # equation TPS48000HighSideSwitch.vds_range_v
+    _eq.case("TPS48000HighSideSwitch.vds_range_v", args=dict(vsd_max=fet.param("vsd").max, vbus_hi=VBUS_HI), result=V_VDS_RANGE, key="v_vds_rating")
     R_REV_I = 1.0 / R_SH_FAULT  # A at which a reverse CS pair reaches abs min -1 V
     VALUES.update({
-        "v_vgs_range": [0.0, VBST_REG_MAX], "v_cs_pair_range": [-V_CS_FAULT, V_CS_FAULT], "v_vds_range": [-fet.param("vsd").max, VBUS_HI], "vsense_max": VSENSE_MAX, "vsense_op_max": math.ceil(V_SH_DES_MAX * 1e4) / 1e4, "v_rdamp_dc": V_RDAMP_DC,
+        "v_vgs_range": list(V_VGS_RANGE), "v_cs_pair_range": list(V_CS_RANGE), "v_vds_range": list(V_VDS_RANGE), "vsense_max": VSENSE_MAX, "vsense_op_max": _eq.case("TPS48000HighSideSwitch.vsense_op_max_v", args=dict(v_v=V_SH_DES_MAX), result=tps_eq.vsense_op_max_v(V_SH_DES_MAX), key="v_shunt_across"), "v_rdamp_dc": V_RDAMP_DC,
         "i_design_a": I_DES, "rshunt_mohm": R0 * 1e3, "mpn_shunt": MPN_SHUNT, "mpn_controller": tps.info.get("mpn"),
         "r_top_ohm": R_DIV[0], "r_mid_ohm": R_DIV[1], "r_bot_ohm": R_DIV[2], "riscp_ohm": RISCP, "ctmr_nf": CTMR * 1e9, "rtmr_ohm": RTMR,
         "c1_nf": C1G * 1e9, "r1_ohm": R1G, "r2_ohm": R2G, "cbst_nf_nominal": CBST * 1e9, "cbst_min_nominal_c1_nf": CBST_MIN_NOM * 1e9,
@@ -1543,6 +1450,7 @@ def analyze(params_path=None, out=None, instance="TPS"):
          "summary": [{"key": r[0].strip("`"), "label": r[1], "result": r[2], "limit": r[3], "margin": r[4], "status": r[5]} for r in SUMMARY],
          "text": TEXT}, indent=2) + "\n")
     write_library_inputs(FIG_DIR)  # rows read, for the library's tools/review.py --block
+    _eq.write_cases(FIG_DIR / "equation-cases.json")
 
     # Design outputs (topology.toml [outputs]): the divider the analysis selects and the pin-pair voltages the library
     # wrappers check, written back into reference.zen by `tools/bind.py --apply`; tools/bind.py fails when they differ.

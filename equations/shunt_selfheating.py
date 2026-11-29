@@ -19,19 +19,33 @@ def r_bound(r0, tol_min, tol_max, tcr_min, tcr_max, t_c, t_ref_c, side):
     return max(results) if side == "hi" else min(results)
 
 
-def rise(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c, side):
-    """ESTIMATE: self-consistent self-heating rise of the shunt at ambient ta. The rise x solves x = theta I^2 R(ta + x),
-    with R the r_bound corner value at the element temperature; the fixed point starts from x = 0 and stops when an
-    update is below the constant `stop_degc`. Returns (x, resid): resid is |theta I^2 R(ta + x) - x| at the returned x,
-    which must be below `resid_max_degc`."""
+def fixed_point_rise(i, theta, ta, r_of_t, stop_degc, max_iter):
+    """ESTIMATE: self-consistent self-heating rise of a resistive element at ambient ta, for any resistance model. The
+    rise x solves x = theta I^2 R(ta + x), where r_of_t is a callable returning the resistance (ohm) at an element
+    temperature (degC). The fixed point starts from x = 0 and stops when an update is below stop_degc. Returns
+    (x, converged): converged is False when max_iter updates did not get below stop_degc, and x is then the last
+    iterate. Whether that is an error is the caller's decision."""
     x = 0.0
-    for _ in range(100):
-        x_new = theta * i * i * r_bound(r0, tol_min, tol_max, tcr_min, tcr_max, ta + x, t_ref_c, side)
-        if abs(x_new - x) < 1e-10:
+    converged = False
+    for _ in range(max_iter):
+        x_new = theta * i * i * r_of_t(ta + x)
+        if abs(x_new - x) < stop_degc:
             x = x_new
+            converged = True
             break
         x = x_new
-    else:
+    return x, converged
+
+
+def rise(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c, side):
+    """ESTIMATE: self-consistent self-heating rise of the shunt at ambient ta. The rise x solves x = theta I^2 R(ta + x),
+    with R the r_bound corner value at the element temperature; fixed_point_rise iterates it with the constants
+    `stop_degc` and `max_iter`. Returns (x, resid): resid is |theta I^2 R(ta + x) - x| at the returned x, which must
+    be below `resid_max_degc`."""
+    x, converged = fixed_point_rise(i, theta, ta,
+                                    lambda t: r_bound(r0, tol_min, tol_max, tcr_min, tcr_max, t, t_ref_c, side),
+                                    1e-10, 100)
+    if not converged:
         raise RuntimeError("self-heating fixed point did not converge")
     resid = abs(theta * i * i * r_bound(r0, tol_min, tol_max, tcr_min, tcr_max, ta + x, t_ref_c, side) - x)
     if not resid < 1e-3:

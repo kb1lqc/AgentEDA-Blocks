@@ -69,6 +69,7 @@ def _load_module(name, path):
 
 
 sh = _load_module("eq_shunt_selfheating", REPO / "equations" / "shunt_selfheating.py")  # topic equations
+resistors_eq = _load_module("eq_resistors", REPO / "equations" / "resistors.py")  # topic equations
 ina229_eq = _load_module("ina229_equations", REPO / "blocks" / "INA229HighSideMonitor" / "equations.py")  # block equations
 
 import matplotlib.pyplot as plt  # imported after lib, which selects the Agg backend
@@ -1392,8 +1393,8 @@ ERJ_TREF_TCR = 25.0  # degC, TCR test start (library note)
 
 def erj_r_worst(r0, tol, tcr, t_c):
     """Not a DS equation (wrapper): ERJ-3EKF worst-case resistance, tolerance referenced to 20 degC, TCR to 25 degC.
-    Equation INA229HighSideMonitor.erj_r_worst."""
-    return ina229_eq.erj_r_worst(r0, tol, tcr, t_c, ERJ_TREF_TOL, ERJ_TREF_TCR)
+    Equation eq.resistors.erj_worst."""
+    return resistors_eq.erj_worst(r0, tol, tcr, t_c, ERJ_TREF_TOL, ERJ_TREF_TCR)
 
 
 R_PU_MPN = erj.mpn(R_PULLUP)

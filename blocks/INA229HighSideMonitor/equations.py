@@ -1,7 +1,7 @@
 """Equations unique to the INA229HighSideMonitor block (docs/spec/equations.md, block home).
 
 Pure functions: plain floats in SI units (V, A, ohm; mV where the name says so; temperatures in degC). The relations
-that are a library part's (WSK2512 resistance, INA229 current error, ERJ-3EKF resistance) are the library calc.py
+that are a library part's (WSK2512 resistance, INA229 current error) are the library calc.py
 functions, loaded by path below and called, not copied. The records are in equations.toml beside this file.
 Open item (logged, not fixed): the module-level load_calc calls read the library's calc.py files at import time, outside any function body.
 """
@@ -12,7 +12,6 @@ from lib.component import ROOT as _LIB_ROOT, load_calc as _load_calc
 
 _WSK2512 = _load_calc(_LIB_ROOT / "components" / "Vishay" / "WSK2512" / "calc.py")
 _INA229 = _load_calc(_LIB_ROOT / "components" / "TexasInstruments" / "INA229AIDGS" / "calc.py")
-_ERJ = _load_calc(_LIB_ROOT / "components" / "Panasonic" / "ERJ-3EKF" / "calc.py")
 
 
 def vsense_round_up_mv(vs_v):
@@ -122,9 +121,3 @@ def power_error(i_true, v_true, r_nom, r_tol, r_tcr, gserr, gs_drift, vos25, vos
     e_i = fs_error(i_true, r_nom, r_tol, r_tcr, t_c, gserr, gs_drift, vos25, vos_drift, cal_gain, t_ref_c) + lsb_i
     e_v = vbus_error(v_true, vos_bus, vos_bus_drift, 0.0, 0.0, gberr, gb_drift, t_c) + lsb_v
     return (i_true + e_i) * (v_true + e_v) / (i_true * v_true) - 1.0
-
-
-def erj_r_worst(r0, tol, tcr, t_c, t_ref_tol, t_ref_tcr):
-    """ERJ-3EKF worst-case resistance: the library resistance_worst with the TCR term left out (tolerance referenced to
-    t_ref_tol), times the TCR factor referenced to t_ref_tcr."""
-    return _ERJ.resistance_worst(r0, tol, 0.0, t_c, t_ref_tol) * (1.0 + tcr * (t_c - t_ref_tcr))
