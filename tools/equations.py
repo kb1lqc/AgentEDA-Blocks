@@ -33,6 +33,25 @@ MIN_NODES = 8        # a function body smaller than this many AST nodes is too s
 RTOL = 1e-9
 CASES_REL = "docs/design-analysis/equation-cases.json"
 INDEX_REL = "docs/EQUATIONS.md"
+KATEX = Path(__file__).resolve().parent / "vendor" / "katex" / "katex.min.js"   # KaTeX 0.16.9, inlined, MathML output
+TEX_RUN = re.compile(r'(?:<pre class="tex">.*?</pre>\s*)+', re.S)
+TEX_PRE = re.compile(r'<pre class="tex">(.*?)</pre>', re.S)
+SYM_ROW = re.compile(r'<tr><td><code>(.*?)</code></td><td><code>(.*?)</code></td>.*?</tr>', re.S)
+SYM_CELL = re.compile(r'<tr><td><code>(.*?)</code></td>(<td><code>)', re.S)
+RENDER_CSS = (".eqgrp .math{overflow-x:auto}.eqgrp details{margin:.2rem 0;padding:.1rem .5rem}"
+              ".eqgrp summary{cursor:pointer;color:var(--mut)}.sym code{font-size:13px}")
+# Progressive enhancement: each equation line and symbol starts as visible monospace LaTeX; the script renders MathML
+# in place of it (a failed or unavailable render leaves the source). The LaTeX source stays in one folded block per card.
+RENDER_JS = """(function(){
+if(typeof katex==='undefined')return;
+function go(box,display){try{var src=box.textContent,tmp=document.createElement('span');
+katex.render(src,tmp,{displayMode:display,output:'mathml',throwOnError:false});
+if(tmp.querySelector('.katex-error'))return;
+while(box.firstChild)box.removeChild(box.firstChild);while(tmp.firstChild)box.appendChild(tmp.firstChild);
+box.classList.add('rendered')}catch(e){}}
+[].slice.call(document.querySelectorAll('.eqgrp .math')).forEach(function(b){go(b,true)});
+[].slice.call(document.querySelectorAll('.sym')).forEach(function(b){go(b,false)});
+})();"""
 
 Finding = namedtuple("Finding", "subject message")
 
@@ -399,18 +418,56 @@ class Repo:
         return "\n".join(out) + "\n"
 
     # ---- page
+    @staticmethod
+    def _call_names(tree):
+        """[(name, via_attribute)] for every call in an AST: `f(...)` and `mod.f(...)`."""
+        out = []
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call):
+                if isinstance(n.func, ast.Name):
+                    out.append((n.func.id, False))
+                elif isinstance(n.func, ast.Attribute):
+                    out.append((n.func.attr, True))
+        return out
+
+    def _reach(self, eq_or_tree, block, same_py=None):
+        """Registered equations called in an AST (a function body or a whole analysis.py). A plain call resolves to the same
+        module first; `mod.f(...)` resolves by function name to any equation of a topic, this block or the library
+        (another block's own equations are not candidates)."""
+        pool = [e for e in self.own + self.lib if (self.home[e.id][0] != "block" or self.home[e.id][1] == block)]
+        found = set()
+        for name, attr in self._call_names(eq_or_tree):
+            same = [e for e in pool if e.fn == name and same_py is not None and e.py == same_py and not attr]
+            found |= {e.id for e in (same or [e for e in pool if e.fn == name])}
+        return found
+
     def selection(self, block):
-        """(own equations, library equations) a page for `block` shows: its own, plus every equation its cases call, plus
-        the `extends` bases of those."""
-        called = {c["id"] for c in self.case_eval.get(block, [])}
-        ids = {e.id for e in self.own if self.home[e.id] == ("block", block)} | called
+        """(own equations, library equations) a page for `block` shows: every record in its equations.toml, every equation
+        its cases call, every equation its analysis.py calls, the transitive closure over calls between registered
+        functions, and the `extends` bases of all of them."""
+        ids = {e.id for e in self.own if self.home[e.id] == ("block", block)} | {c["id"] for c in self.case_eval.get(block, [])}
+        ids &= set(self.by_id)
+        an = self.root / "blocks" / block / "analysis.py"
+        if an.is_file():
+            try:
+                ids |= self._reach(ast.parse(an.read_text(encoding="utf-8")), block)
+            except (SyntaxError, UnicodeDecodeError):
+                pass
         todo = list(ids)
         while todo:
             eq = self.by_id.get(todo.pop())
-            base = eq.record.get("extends") if eq else None
-            if base in self.by_id and base not in ids:
-                ids.add(base)
-                todo.append(base)
+            if eq is None:
+                continue
+            more = {eq.record.get("extends")} if eq.record.get("extends") else set()
+            if eq.src:
+                try:
+                    more |= self._reach(ast.parse(eq.src), block, eq.py)
+                except SyntaxError:
+                    pass
+            for m in more - ids:
+                if m in self.by_id:
+                    ids.add(m)
+                    todo.append(m)
         own = [e for e in self.own if e.id in ids]
         return own, [e for e in self.lib if e.id in ids]
 
@@ -462,6 +519,32 @@ class Repo:
             out += ["Also used in: " + ", ".join(others), ""]
         return out
 
+    @staticmethod
+    def signature_order(eq):
+        """Symbol keys in signature order: parameters in order, then result / result.<name>."""
+        try:
+            params = [x for x in get_eqlib().params_of(ast.parse(eq.src).body[0]) if not x.startswith("*")]
+        except (SyntaxError, IndexError):
+            params = []
+        return {k: i for i, k in enumerate(params)}
+
+    def decorate(self, eq, card):
+        """Card HTML for the page: equation lines as render targets with one folded LaTeX source per run, symbol cells as
+        inline render targets (raw tex in the title attribute), symbol rows in signature order."""
+        def run(m):
+            lines = [x.group(1) for x in TEX_PRE.finditer(m.group(0))]
+            math = "".join(f'<div class="math"><pre class="tex">{x}</pre></div>' for x in lines)
+            return (f'<div class="eqgrp">{math}<details><summary>LaTeX source</summary>'
+                    f'<pre class="src">{chr(10).join(lines)}</pre></details></div>')
+        card = TEX_RUN.sub(run, card)
+        rows = list(SYM_ROW.finditer(card))
+        if rows:
+            order = self.signature_order(eq)
+            key = lambda m: (order.get(html.unescape(m.group(2)), len(order)), html.unescape(m.group(2)))  # noqa: E731
+            new = "".join(m.group(0) for m in sorted(rows, key=key))
+            card = card[:rows[0].start()] + new + card[rows[-1].end():]
+        return SYM_CELL.sub(lambda m: f'<tr><td><span class="sym" title="{m.group(1)}"><code>{m.group(1)}</code></span></td>{m.group(2)}', card)
+
     def page_html(self, title, block):
         e = self.eqlib
         own, libs = self.selection(block) if block else (self.own, [x for x in self.lib if x.id in self.used_by()])
@@ -469,7 +552,7 @@ class Repo:
         h = html.escape
         body = []
         for eq in e.order_cards(own):
-            card = e.card_html(eq, by_id=by_id) + self.cases_html(eq, block)
+            card = self.decorate(eq, e.card_html(eq, by_id=by_id)) + self.cases_html(eq, block)
             if eq.state == "HUMAN_VERIFIED":
                 body.append(f"<details><summary>{h(eq.record.get('title', eq.fn))} <code>{h(eq.id)}</code> HUMAN_VERIFIED"
                             f"</summary>{card}</details>")
@@ -478,9 +561,11 @@ class Repo:
         if libs:
             body.append("<h2>Library equations called (state from the library; no tick box: stamp them in the library repo)</h2>")
             for eq in e.order_cards(libs):
-                card = e.card_html(eq, tick=False, by_id=by_id)
+                card = self.decorate(eq, e.card_html(eq, tick=False, by_id=by_id))
                 body.append(f"<details><summary>{h(eq.record.get('title', eq.fn))} <code>{h(eq.id)}</code> library "
                             f"{h(eq.state)}</summary>{card}{self.cases_html(eq, block)}</details>")
+        katex = KATEX.read_text(encoding="utf-8")
+        assert "</script" not in katex
         note = ""
         if block and block in self.not_migrated:
             note = '<p class="warn">Not migrated: this block has no equation-cases.json yet.</p>'
@@ -488,13 +573,15 @@ class Repo:
         return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{h(title)}</title>
-<style>{e.CSS}</style></head><body>
+<style>{e.CSS}{RENDER_CSS}</style></head><body>
 <h1>{h(title)}</h1>
 <p><b>{h(e.status_line(own))}</b>; {len(libs)} library equation(s) called</p>
 {note}{('<p class="warn">' + h(ver) + '</p>') if ver else ''}
 <p class="mut">Out of scope: datasheet row values and boxes, the worst-case method, design assumptions. {h(e.LIMITS)}</p>
 <p><b>Stamp command</b> <span id="ticked" class="mut"></span><br><textarea id="stamp-cmd" rows="3" readonly></textarea></p>
 {chr(10).join(body)}
+<script>{katex}</script>
+<script>{RENDER_JS}</script>
 <script>{e.JS}</script>
 </body></html>
 """
@@ -512,13 +599,23 @@ class Repo:
             (secs[-1][1] if secs else head).append(ln)
         return head, secs
 
+    def _sym_order(self, eq, lines):
+        """Reorder the Markdown symbol table rows of a section into signature order."""
+        idx = [i for i, ln in enumerate(lines) if re.match(r"^\| .* \| `[^`]+` \| ", ln)]
+        if not idx or idx != list(range(idx[0], idx[0] + len(idx))):
+            return lines
+        order = self.signature_order(eq)
+        name = lambda ln: re.match(r"^\| .* \| `([^`]+)` \| ", ln).group(1)  # noqa: E731
+        rows = sorted(lines[idx[0]:idx[-1] + 1], key=lambda ln: (order.get(name(ln), len(order)), name(ln)))
+        return lines[:idx[0]] + rows + lines[idx[-1] + 1:]
+
     def _with_cases(self, text, block, demote=False):
         head, secs = self._sections(text)
         out = [] if demote else list(head)
         for first, lines in secs:
             m = re.match(r"^`([^`]+)` ", next((x for x in lines if x.strip()), ""))
             eq = self.by_id.get(m.group(1)) if m else None
-            body = list(lines)
+            body = self._sym_order(eq, list(lines)) if eq else list(lines)
             while body and not body[-1].strip():
                 body.pop()
             out += [("#" + first) if demote else first] + body + [""]

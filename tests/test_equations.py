@@ -191,11 +191,32 @@ class Outputs(Fixture):
         own, libs = html.split("Library equations called", 1)
         self.assertIn('class="tick"', own.split("<script>")[0])
         self.assertNotIn('<input type="checkbox"', libs.split("<script>")[0])
-        self.assertNotIn("src=", html)
         md = r.page_markdown("t", "B")
         self.assertIn("$$", md)
         self.assertIn("Cases in this block", md)
         self.assertNotIn("stamp Part:double", md)
+
+    def test_html_inlines_renderer_no_external_request_and_keeps_fallback(self):
+        import re
+        html = self.repo().page_html("t", "B")
+        self.assertIn("katex.render(", html)
+        self.assertIn("output:'mathml'", html)
+        self.assertGreater(len(html), 200000)  # the renderer is inlined
+        self.assertIsNone(re.search(r"""<(script|link|img|iframe)[^>]*\b(src|href)\s*=\s*["']?(https?:)?//""", html))
+        self.assertIn('<div class="math"><pre class="tex">k = R_b/(R_t+R_b)</pre></div>', html)  # fallback text
+        self.assertIn('<details><summary>LaTeX source</summary><pre class="src">k = R_b/(R_t+R_b)</pre></details>', html)
+        self.assertIn('<span class="sym" title="r_top"><code>r_top</code></span>', html)
+        self.assertEqual(html.count('<summary>LaTeX source</summary>'), html.count('class="eqgrp"'))
+
+    def test_symbol_rows_follow_signature_order(self):
+        write(self.root / "equations/divider.py", TOPIC_PY.replace("r_top, r_bot", "r_top, r_bot, a_gain").replace(
+            "return r_bot", "return a_gain * r_bot"))
+        write(self.root / "equations/divider.toml", rec("ratio", "Divider ratio", "k", ["r_top", "r_bot", "a_gain"]))
+        r = self.repo()
+        for text in (r.page_html("t", "B"), r.page_markdown("t", "B")):
+            seg = text[text.index("eq.divider.ratio"):]
+            pos = [seg.index(f"{n}</code>" if text.startswith("<") else f"`{n}`") for n in ("r_top", "r_bot", "a_gain", "result")]
+            self.assertEqual(pos, sorted(pos))
 
     def test_page_and_index_are_deterministic_and_mark_library(self):
         out = self.tmp / "out"
@@ -215,6 +236,49 @@ class Outputs(Fixture):
     def test_find_ranks_known_match(self):
         rc, out = quiet(["--root", str(self.root), "--zl", str(self.zl), "find", "divider", "ratio"])
         self.assertEqual(out.splitlines()[0].split()[1], "eq.divider.ratio")
+
+
+class Closure(Fixture):
+    """The page lists every record of the block, every equation its cases or analysis reach, and their callees."""
+
+    def setUp(self):
+        super().setUp()
+        r = self.root
+        write(r / "equations/chain.py", "def top(x, y):\n    return mid(x, y) + 1\n\n\ndef mid(x, y):\n    return leaf(x) * y\n\n\n"
+              "def leaf(x):\n    return x ** 2\n\n\ndef lonely(z):\n    return z - 1\n")
+        write(r / "equations/chain.toml", "".join(rec(f, f, f"{f}", p) for f, p in
+                                                  (("top", ["x", "y"]), ("mid", ["x", "y"]), ("leaf", ["x"]), ("lonely", ["z"]))))
+        # the block's analysis calls top (no case) and the topic divider through a module alias
+        write(r / "blocks/B/analysis.py", "v = chain.top(1.0, 2.0)\n")
+
+    def ids(self, html):
+        return {i for i in ("eq.chain.top", "eq.chain.mid", "eq.chain.leaf", "eq.chain.lonely", "B.total",
+                            "eq.divider.ratio", "Part.double") if f"<code>{i}</code>" in html}
+
+    def test_uncased_callees_appear_and_unreached_does_not(self):
+        h = self.repo().page_html("t", "B")
+        self.assertEqual(self.ids(h), {"eq.chain.top", "eq.chain.mid", "eq.chain.leaf", "B.total", "eq.divider.ratio",
+                                       "Part.double"})
+        self.assertNotIn("eq.chain.lonely", h)
+
+    def test_status_count_and_stamp_command_cover_the_full_set(self):
+        r = self.repo()
+        own, libs = r.selection("B")
+        self.assertEqual(sorted(e.id for e in own), ["B.total", "eq.chain.leaf", "eq.chain.mid", "eq.chain.top", "eq.divider.ratio"])
+        if PINNED:
+            self.assertIn("0 of 5 checked; 5 to review", r.page_html("t", "B"))
+        h = r.page_html("t", "B")
+        for e in own:
+            self.assertIn(f'data-ref="{e.ref}"', h)
+        md = r.page_markdown("t", "B")
+        cmd = next(x for x in md.splitlines() if x.startswith("python3 tools/equations.py stamp"))
+        self.assertEqual(sorted(cmd.split()[3:]), sorted(e.ref for e in own))
+
+    def test_callee_via_function_body_of_library_equation_reached(self):
+        write(self.zl / "components/Mfr/Part/calc.py", "def double(x):\n    return half(x) * 4\n\n\ndef half(x):\n    return x / 2\n")
+        write(self.zl / "components/Mfr/Part/equations.toml", rec("double", "Double", "y", ["x"]) + rec("half", "Half", "y", ["x"]))
+        own, libs = self.repo().selection("B")
+        self.assertEqual(sorted(e.id for e in libs), ["Part.double", "Part.half"])
 
 
 class Stamp(Fixture):
