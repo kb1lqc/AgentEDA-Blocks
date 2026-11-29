@@ -15,13 +15,16 @@ Exit 0 = ok, 1 = findings or refused, 2 = bad usage. Run on Python 3.12 (hashes 
 
 import argparse
 import ast
+import builtins
 import copy
 import datetime
 import html
 import json
 import os
+import hashlib
 import re
 import subprocess
+import textwrap
 import sys
 import tomllib
 import types
@@ -244,6 +247,8 @@ class Repo:
             except (self.eqlib.EquationsError, SyntaxError) as e:
                 self.findings.append(Finding(prefix, str(e)))
                 continue
+            if py.exists():
+                self.apply_private(prefix, py, eqs)
             if kind == "block":
                 self.read_exempt(name, toml)
             for fn in missing:
@@ -269,6 +274,70 @@ class Repo:
         self.by_id = {e.id: e for e in self.own + self.lib}
         self.check_cases(benches)
         self.check_copies()
+
+    # ---- private helpers (docs/spec/equations.md, Function contract)
+    def apply_private(self, prefix, py, eqs):
+        """Private helpers (names starting `_`, no record): check their purity, hash their normalized AST into every public
+        equation that calls them (transitively, same module) and keep their source for the card. The combined hash is
+        sha256(library hash, then for each helper in name order: newline, name, newline, ast.dump without docstring)."""
+        lib = self.eqlib
+        try:
+            funcs = lib._functions(py.read_text(encoding="utf-8"))
+            tree = ast.parse(py.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError):
+            return
+        privs = {n for n in funcs if n.startswith("_")}
+        called = {n: {c.func.id for c in ast.walk(node) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)} & set(funcs)
+                  for n, (node, _, _) in funcs.items()}
+        used = set()
+        for eq in eqs:
+            seen, todo = set(), [eq.fn]
+            while todo:
+                for c in called.get(todo.pop(), ()):
+                    if c in privs and c not in seen:
+                        seen.add(c)
+                        todo.append(c)
+            eq.private_src = [(n, funcs[n][1], textwrap.dedent(funcs[n][2])) for n in sorted(seen)]
+            used |= seen
+            if seen:
+                text = eq.hash + "".join(f"\n{n}\n{lib.function_dump(src)}" for n, _, src in eq.private_src)
+                eq.hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                eq.state = lib._state(eq)
+                eq.calls = [c for c in eq.calls if not c.startswith("_")]
+        for n in sorted(used):      # helpers no public equation calls (loaders) are not part of any tick
+            for msg in self.private_problems(prefix, tree, funcs[n][0]):
+                self.findings.append(Finding(f"{prefix}.{n}", msg))
+
+    def private_problems(self, prefix, tree, node):
+        """Messages for a private helper that breaks the purity rule: a module global other than an import, a function of
+        this module or a library or topic binding; or a call through a topic binding to a function without a record."""
+        bound, kinds = set(), {}
+        for n in tree.body:
+            if isinstance(n, (ast.Import, ast.ImportFrom)):
+                bound |= {(a.asname or a.name).split(".")[0] for a in n.names}
+            elif isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+                bound.add(n.name)
+            elif isinstance(n, ast.Assign) and isinstance(n.value, ast.Call):
+                fn = n.value.func.id if isinstance(n.value.func, ast.Name) else ""
+                for t in n.targets:
+                    if isinstance(t, ast.Name):
+                        bound.add(t.id)
+                        stem = n.value.args[1].value if len(n.value.args) > 1 and isinstance(n.value.args[1], ast.Constant) else None
+                        kinds[t.id] = ("library", None) if "load_calc" in fn else ("repo", stem)
+        out = []
+        names = {x.id for x in ast.walk(node) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load)}
+        local = {a.arg for a in ast.walk(node) if isinstance(a, ast.arg)} | {
+            x.id for x in ast.walk(node) if isinstance(x, ast.Name) and isinstance(x.ctx, (ast.Store, ast.Del))}
+        for n in sorted(names - local - bound - set(dir(builtins))):
+            out.append(f"private helper uses '{n}', which is not a parameter, local, import, function or load binding of its module")
+        for x in ast.walk(node):
+            if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and isinstance(x.func.value, ast.Name):
+                kind, stem = kinds.get(x.func.value.id, (None, None))
+                if kind == "repo":
+                    reg = f"eq.{stem}.{x.func.attr}" if stem else None
+                    if reg is None or reg not in {e.id for e in self.own}:
+                        out.append(f"private helper calls {x.func.value.id}.{x.func.attr}, which is not a registered equation")
+        return out
 
     def read_exempt(self, block, toml):
         """`[[not_equation]]` entries (key, reason) of a block's equations.toml: design selections judged without a case."""
@@ -613,6 +682,15 @@ class Repo:
             return (f'<div class="eqgrp">{math}<details><summary>LaTeX source</summary>'
                     f'<pre class="src">{chr(10).join(lines)}</pre></details></div>')
         card = TEX_RUN.sub(run, card)
+        priv = getattr(eq, "private_src", [])
+        if priv:
+            h = html.escape
+            box = "<p><b>Private helpers</b> (hashed into this equation; the tick covers them)</p>" + "".join(
+                f"<details><summary>Private helper <code>{h(n)}</code> <code>{h(eq.py.name)}:{st}-{st + len(src.splitlines()) - 1}</code></summary>"
+                f"<pre>{h(chr(10).join(f'{st + i:>4}  {ln}' for i, ln in enumerate(src.splitlines())))}</pre></details>"
+                for n, st, src in priv)
+            at = card.find("<label><input type=\"checkbox\"")
+            card = card + box if at < 0 else card[:at] + box + card[at:]
         rows = list(SYM_ROW.finditer(card))
         if rows:
             order = self.signature_order(eq)
@@ -700,6 +778,9 @@ class Repo:
             while body and not body[-1].strip():
                 body.pop()
             out += [("#" + first) if demote else first] + body + [""]
+            for n, st, src in (getattr(eq, "private_src", []) if eq else []):
+                out += [f"Private helper `{n}` (`{eq.py.name}:{st}-{st + len(src.splitlines()) - 1}`, hashed into this equation):", "",
+                        "```python", src, "```", ""]
             if eq:
                 out += self.cases_markdown(eq, block)
         return out

@@ -27,7 +27,13 @@ source).
 ## Function contract
 Pure function: plain floats in SI units (the library's convention: "arguments and return values are plain floats in SI
 units"), temperatures in degC, no globals, no I/O, no module constants except `math`. Datasheet values, design values
-and assumptions arrive as arguments. Names starting `_` are private helpers and need no record. Returns a float or a
+and assumptions arrive as arguments. Names starting `_` are private helpers and need no record. A private helper is plumbing for a public equation of the
+same module (looping over corners, packing a tuple, a thin wrapper over a registered equation); an equation with its own
+model arithmetic or its own cased key stays public. A public equation's hash covers every private helper it calls,
+transitively within its module (see Hash), and its card shows their source under "Private helpers", so the tick covers all
+code the equation runs. A private helper obeys the purity rule: it uses no module global except imports, functions of its
+module and the library or topic module bindings, and calls through a topic binding only registered equations (otherwise
+`tools/equations.py check` flags it). A helper nobody public calls is reviewed by nobody: keep such a function public. Returns a float or a
 tuple. Iterative equations (fixed point) keep the loop inside, with named constants listed in the record's `constants`.
 Non-trivial numeric literals (anything but small integers and 0.5) are listed on the page as warnings, not failures.
 
@@ -45,7 +51,9 @@ The docstring stays prose for humans and does not restate the record's numbers.
 
 ## Hash, stamp, state
 Hash: SHA-256 of `json.dumps(record without verified, sort_keys=True, separators=(",", ":"))`, `\n`, `ast.dump` of
-the dedented function without its docstring (comments, formatting and docstring edits do not stale it). `ast.dump` differs between Python versions, so hashes and stamps are valid only on the pinned minor version (3.12, the CI version); on another version states read UNKNOWN and `stamp` refuses. Callees are not hashed; the page lists `calls` with
+the dedented function without its docstring (comments, formatting and docstring edits do not stale it). `ast.dump` differs between Python versions, so hashes and stamps are valid only on the pinned minor version (3.12, the CI version); on another version states read UNKNOWN and `stamp` refuses. When the function calls private helpers (names starting `_`, transitively, same module) the hash is SHA-256 of the hash above
+(hex), then for each helper in name order a `\n`, the helper's name, a `\n` and the `ast.dump` of its dedented body without
+its docstring (computed by `tools/equations.py`; the library hash is unchanged for an equation without helpers). Other callees are not hashed; the page lists `calls` with
 their states. Stamp: `verified = "human:<github-login> <YYYY-MM-DD> equation-review <id> hash <hash[:12]>"`, written by
 `python3 tools/equations.py stamp <id> ...`, run by the person, refused when `CLAUDECODE` is set, when the state is
 `FIX_FIRST` or already `HUMAN_VERIFIED` (NEW, STALE and MACHINE_ONLY may be stamped). CI: a new or changed human stamp names the PR author; component PRs carry no stamps, the

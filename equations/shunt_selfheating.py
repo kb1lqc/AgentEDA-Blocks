@@ -53,14 +53,14 @@ def rise(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c, side):
     return x, resid
 
 
-def rise_at(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c):
-    """ESTIMATE: the self-heating rise (degC) at ambient ta with the worst (largest) resistance: rise() side 'hi'."""
+def _rise_at(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c):
+    """Private helper of t_shunt (hashed into it). ESTIMATE: the self-heating rise (degC) at ambient ta with the worst (largest) resistance: rise() side 'hi'."""
     return rise(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c, "hi")[0]
 
 
 def t_shunt(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c):
     """ESTIMATE: shunt element temperature (degC) at current i and ambient ta: ambient plus the worst-resistance rise."""
-    return ta + rise_at(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c)
+    return ta + _rise_at(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta, t_ref_c)
 
 
 def t_sh_band(i, theta, r0_lo, r0_hi, tol_min, tol_max, tcr_min, tcr_max, ta_min, ta_max, t_ref_c):
@@ -69,11 +69,6 @@ def t_sh_band(i, theta, r0_lo, r0_hi, tol_min, tol_max, tcr_min, tcr_max, ta_min
     lo = ta_min + rise(i, theta, r0_lo, tol_min, tol_max, tcr_min, tcr_max, ta_min, t_ref_c, "lo")[0]
     hi = ta_max + rise(i, theta, r0_hi, tol_min, tol_max, tcr_min, tcr_max, ta_max, t_ref_c, "hi")[0]
     return lo, hi
-
-
-def t_band(i, theta, r0, tol_min, tol_max, tcr_min, tcr_max, ta_min, ta_max, t_ref_c):
-    """ESTIMATE: element temperature band (degC) for one shunt value r0: t_sh_band with r0_lo = r0_hi = r0."""
-    return t_sh_band(i, theta, r0, r0, tol_min, tol_max, tcr_min, tcr_max, ta_min, ta_max, t_ref_c)
 
 
 def power_worst(i, r0, tol, tcr, t_c, t_ref_c):

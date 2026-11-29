@@ -78,27 +78,6 @@ stop_degc = { value = 1e-10, unit = "degC", basis = "fixed-point stop passed to 
 max_iter = { value = 100, unit = "1", basis = "iteration cap passed to fixed_point_rise; a rise that does not converge within it raises RuntimeError" }
 resid_max_degc = { value = 1e-3, unit = "degC", basis = "accepted fixed-point residual; a residual not below it (or NaN) makes the function raise RuntimeError" }
 
-[equation.rise_at]
-title = "Self-heating rise at ambient with the worst (largest) resistance"
-kind = "derived"
-latex = [
-  'x = \mathrm{rise}_\mathrm{hi}(I, \Theta, R_0, T_a)',
-]
-cite = "not a datasheet equation; the rise() fixed point (this module) with side 'hi'"
-reuse_search = "find: self-heating rise element temperature; none found. Composes rise of this module."
-
-[equation.rise_at.symbols]
-i = { tex = 'I', meaning = "current through the shunt (magnitude)", unit = "A" }
-theta = { tex = '\Theta', meaning = "element-to-ambient thermal resistance (ESTIMATE)", unit = "degC/W" }
-r0 = { tex = 'R_0', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
-tol_min = { tex = '\varepsilon_\mathrm{min}', meaning = "lowest tolerance of the row, as a fraction", unit = "1" }
-tol_max = { tex = '\varepsilon_\mathrm{max}', meaning = "highest tolerance of the row, as a fraction", unit = "1" }
-tcr_min = { tex = '\alpha_\mathrm{min}', meaning = "lowest TCR of the row", unit = "1/degC" }
-tcr_max = { tex = '\alpha_\mathrm{max}', meaning = "highest TCR of the row", unit = "1/degC" }
-ta = { tex = 'T_a', meaning = "ambient temperature", unit = "degC" }
-t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the resistance", unit = "degC" }
-result = { tex = 'x', meaning = "self-heating rise above ambient, worst resistance (ESTIMATE)", unit = "degC" }
-
 [equation.t_shunt]
 title = "Shunt element temperature (ambient plus self-heating)"
 kind = "derived"
@@ -107,7 +86,7 @@ latex = [
 ]
 cite = "not a datasheet equation; ambient from the design (params), rise from rise() of this module (ESTIMATE)"
 note = "ESTIMATE: the element temperature is an estimate from the derating curve; the datasheet does not rate it."
-reuse_search = "find: element temperature shunt self-heating ambient; none found. Composes rise_at of this module."
+reuse_search = "find: element temperature shunt self-heating ambient; none found. Composes the private helper _rise_at of this module (hashed into this equation)."
 
 [equation.t_shunt.symbols]
 i = { tex = 'I', meaning = "current through the shunt (magnitude)", unit = "A" }
@@ -130,36 +109,13 @@ latex = [
 ]
 cite = "not a datasheet equation; ambient range from the design (params), R_0 ends from the caller (for example a solder-heat shift), rise() of this module (ESTIMATE)"
 note = "ESTIMATE: both ends use the self-consistent rise of rise(). Each end is an extreme over the tolerance and TCR rows."
-reuse_search = "find: element temperature band shunt self-heating ambient range; none found. Composes rise of this module (t_band is the same with r0_lo = r0_hi)."
+reuse_search = "find: element temperature band shunt self-heating ambient range; none found. Composes rise of this module."
 
 [equation.t_sh_band.symbols]
 i = { tex = 'I', meaning = "current through the shunt (magnitude)", unit = "A" }
 theta = { tex = '\Theta', meaning = "element-to-ambient thermal resistance (ESTIMATE)", unit = "degC/W" }
 r0_lo = { tex = 'R_{0,\mathrm{lo}}', meaning = "shunt value at the low end (nominal, or shifted by the caller)", unit = "ohm" }
 r0_hi = { tex = 'R_{0,\mathrm{hi}}', meaning = "shunt value at the high end (nominal, or shifted by the caller)", unit = "ohm" }
-tol_min = { tex = '\varepsilon_\mathrm{min}', meaning = "lowest tolerance of the row, as a fraction", unit = "1" }
-tol_max = { tex = '\varepsilon_\mathrm{max}', meaning = "highest tolerance of the row, as a fraction", unit = "1" }
-tcr_min = { tex = '\alpha_\mathrm{min}', meaning = "lowest TCR of the row", unit = "1/degC" }
-tcr_max = { tex = '\alpha_\mathrm{max}', meaning = "highest TCR of the row", unit = "1/degC" }
-ta_min = { tex = 'T_{a,\min}', meaning = "lowest ambient of the range", unit = "degC" }
-ta_max = { tex = 'T_{a,\max}', meaning = "highest ambient of the range", unit = "degC" }
-t_ref_c = { tex = 'T_\mathrm{ref}', meaning = "reference temperature of the resistance", unit = "degC" }
-"result.lo" = { tex = 'T_\mathrm{lo}', meaning = "lowest element temperature (ESTIMATE)", unit = "degC" }
-"result.hi" = { tex = 'T_\mathrm{hi}', meaning = "highest element temperature (ESTIMATE)", unit = "degC" }
-
-[equation.t_band]
-title = "Shunt element temperature band for one shunt value"
-kind = "derived"
-latex = [
-  'T_\mathrm{lo},\ T_\mathrm{hi} = \mathrm{t\_sh\_band}(I, \Theta, R_0, R_0, \ldots)',
-]
-cite = "not a datasheet equation; t_sh_band of this module with the same shunt value at both ends"
-reuse_search = "find: element temperature band shunt self-heating; none found. Composes t_sh_band of this module."
-
-[equation.t_band.symbols]
-i = { tex = 'I', meaning = "current through the shunt (magnitude)", unit = "A" }
-theta = { tex = '\Theta', meaning = "element-to-ambient thermal resistance (ESTIMATE)", unit = "degC/W" }
-r0 = { tex = 'R_0', meaning = "nominal shunt resistance (plain value)", unit = "ohm" }
 tol_min = { tex = '\varepsilon_\mathrm{min}', meaning = "lowest tolerance of the row, as a fraction", unit = "1" }
 tol_max = { tex = '\varepsilon_\mathrm{max}', meaning = "highest tolerance of the row, as a fraction", unit = "1" }
 tcr_min = { tex = '\alpha_\mathrm{min}', meaning = "lowest TCR of the row", unit = "1/degC" }

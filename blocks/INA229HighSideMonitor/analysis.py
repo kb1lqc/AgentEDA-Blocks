@@ -279,8 +279,8 @@ def rise(i, r0, tol, tcr, ta, side="hi"):
 
 
 def t_band(i, r0, tol, tcr):
-    """ESTIMATE: element temperature band (degC) at current i over TA min to max (wrapper of eq.shunt_selfheating.t_band)."""
-    lo, hi = sh.t_band(i, THETA, r0, *_lim(tol), *_lim(tcr), TA.min, TA.max, T_REF)
+    """ESTIMATE: element temperature band (degC) at current i over TA min to max (wrapper of eq.shunt_selfheating.t_sh_band with r0_lo = r0_hi)."""
+    lo, hi = sh.t_sh_band(i, THETA, r0, r0, *_lim(tol), *_lim(tcr), TA.min, TA.max, T_REF)
     return Param(min=lo, max=hi, unit="degC")
 
 
@@ -467,8 +467,8 @@ def t_shunt(i, ta):
 
 
 def rise_at(i, ta):
-    """ESTIMATE: self-heating rise (degC) at current i and ambient ta, worst resistance (eq.shunt_selfheating.rise_at)."""
-    return sh.rise_at(i, THETA, R_NOM, *_lim(TOL_W), *_lim(TCR_W), ta, T_REF)
+    """ESTIMATE: self-heating rise (degC) at current i and ambient ta, worst resistance (eq.shunt_selfheating.rise, side hi)."""
+    return sh.rise(i, THETA, R_NOM, *_lim(TOL_W), *_lim(TCR_W), ta, T_REF, "hi")[0]
 
 
 _eq.case("eq.shunt_selfheating.rated_at", args=dict(ta_c=TA.max, p70=RATED_KW["p70"], knee_c=RATED_KW["knee_c"],

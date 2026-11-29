@@ -228,6 +228,81 @@ class Checks(Fixture):
         self.assertEqual((rc, lines), (0, ["PASS equations: 0 of 2 checked (0 FIX_FIRST); library: 0 of 1"]))
 
 
+PRIV_PY = '''def _core(a, b):
+    """Helper."""
+    return a * b
+
+
+def total(a, b, c):
+    return _core(a, b) + c
+'''
+
+
+class Private(Fixture):
+    def setUp(self):
+        super().setUp()
+        write(self.root / "blocks/B/equations.py", PRIV_PY)
+        self.cases = [c for c in self.cases if c["key"] != "k_out"] + [
+            {"id": "eq.divider.ratio", "args": {"r_top": 1.0, "r_bot": 1.0}, "result": 0.5, "key": "k_out"}]
+        self.write_cases()
+
+    def test_private_helper_needs_no_record_and_is_not_listed(self):
+        r = self.repo()
+        self.assertEqual(r.failures(), [])
+        self.assertEqual(sorted(e.id for e in r.own), ["B.total", "eq.divider.ratio"])
+        self.assertEqual(r.by_id["B.total"].calls, [])
+
+    @unittest.skipUnless(PINNED, "hashes are valid on Python 3.12 only")
+    def test_helper_edit_stales_the_caller_and_comment_does_not(self):
+        self.stamp("B.total")
+        h0 = self.eq("B.total").hash
+        self.assertEqual(self.eq("B.total").state, "HUMAN_VERIFIED")
+        self.edit("blocks/B/equations.py", "    return a * b", "    # a comment\n    return a * b")
+        self.edit("blocks/B/equations.py", '"""Helper."""', '"""Another docstring."""')
+        self.assertEqual((self.eq("B.total").state, self.eq("B.total").hash), ("HUMAN_VERIFIED", h0))
+        self.edit("blocks/B/equations.py", "    return a * b", "    return b * a")
+        e = self.eq("B.total")
+        self.assertEqual(e.state, "STALE")
+        self.assertNotEqual(e.hash, h0)
+
+    def test_card_shows_private_helper_source(self):
+        r = self.repo()
+        page, md = r.page_html("t", "B"), r.page_markdown("t", "B")
+        for text in (page, md):
+            self.assertIn("Private helper", text)
+            self.assertIn("_core", text)
+            self.assertIn("return a * b", text)
+        self.assertIn("equations.py:1-3", md)
+
+    def test_private_helper_with_a_global_or_unregistered_call_is_flagged(self):
+        write(self.root / "blocks/B/equations.py", '''GAIN = 2.0
+
+
+def _load_topic(name, stem):
+    return None
+
+
+_T = _load_topic("t", "divider")
+
+
+def _core(a, b):
+    return a * b * GAIN
+
+
+def _other(a):
+    return _T.nothere(a) + _T.ratio(a, a)
+
+
+def total(a, b, c):
+    return _core(a, b) + _other(c)
+''')
+        f = self.repo().failures()
+        self.assertTrue(any("B._core" in x and "uses 'GAIN'" in x for x in f), f)
+        self.assertTrue(any("B._other" in x and "_T.nothere" in x for x in f), f)
+        self.assertFalse(any("_T.ratio" in x for x in f), f)
+
+
+
 class Outputs(Fixture):
     def test_library_equation_has_no_tick_box_own_has(self):
         r = self.repo()
