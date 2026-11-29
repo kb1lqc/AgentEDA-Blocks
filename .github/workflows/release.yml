@@ -15,7 +15,7 @@ concurrency:
   group: release
   cancel-in-progress: false
 env:
-  PCB_VERSION: v0.4.102
+  PCB_VERSION: v0.4.105
   KICAD_IMAGE_TAG: 10.0.8
 jobs:
   release:

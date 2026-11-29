@@ -19,6 +19,8 @@ Rules (ids for tools/known_findings.toml):
   REP-GENERATE    blocks/<Block>/analysis.py missing or exits nonzero in the copy
   REP-STALE       a committed file is missing or differs from the regenerated one
   REP-VALUES      values.json missing, not valid JSON, or empty
+  REP-CASES       benches/<Block>/docs/design-analysis/equation-cases.json (written by analysis/_eq.py) differs from a fresh
+                  run, or the run writes one that is not committed. A block that records no cases has none: allowed.
 Not checked (abstained): required report sections. docs/spec/analysis-report.md lists nine content topics without fixed
 heading text, and the two committed reports number and word their headings differently; any heading test would be a guess.
 """
@@ -37,7 +39,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _findings import Finding, load_allowlist, report  # noqa: E402
 from check_env import default_zl  # noqa: E402
 
-RULES = {"REP-NO-BENCHES", "REP-GENERATE", "REP-STALE", "REP-VALUES"}
+RULES = {"REP-NO-BENCHES", "REP-GENERATE", "REP-STALE", "REP-VALUES", "REP-CASES"}
+CASES = "design-analysis/equation-cases.json"
 COMPARED = ("design-analysis.md", "design-analysis/values.json", "design-analysis/library-inputs.json")
 BOUND = ("design-analysis/design-outputs.json", "design-analysis/account.json")  # blocks with topology.toml
 
@@ -93,7 +96,7 @@ def run(root, zl, python=sys.executable):
             if not script.is_file():
                 findings.append(Finding("REP-GENERATE", f"blocks/{name}/analysis.py", "", "analysis.py missing"))
                 continue
-            for rel in compared(root, name):  # remove any committed copy so a script that writes nothing cannot pass
+            for rel in compared(root, name) + (CASES,):  # remove any committed copy so a script that writes nothing cannot pass
                 (Path(tmp) / docs / rel).unlink(missing_ok=True)
             r = subprocess.run([python, str(script)], cwd=tmp, env=env, capture_output=True, text=True)
             if r.returncode:
@@ -109,6 +112,14 @@ def run(root, zl, python=sys.executable):
                 elif _masked(old) != _masked(new):
                     findings.append(Finding("REP-STALE", docs + rel, "",
                                             f"differs from a fresh run; run python3 blocks/{name}/analysis.py and review"))
+            old, new = root / docs / CASES, Path(tmp) / docs / CASES
+            if old.is_file() and not new.is_file():
+                findings.append(Finding("REP-CASES", docs + CASES, "", "analysis.py did not regenerate it"))
+            elif new.is_file() and not old.is_file():
+                findings.append(Finding("REP-CASES", docs + CASES, "", "analysis.py writes it but it is not committed"))
+            elif old.is_file() and old.read_bytes() != new.read_bytes():
+                findings.append(Finding("REP-CASES", docs + CASES, "",
+                                        f"differs from a fresh run; run python3 blocks/{name}/analysis.py and review"))
     return findings, len(names)
 
 

@@ -58,6 +58,19 @@ from lib import Param, inputs_section, load, unverified_inputs, wca
 from analysis.md_pdf import write_report
 from analysis._export import write_library_inputs
 from analysis import _bind
+from analysis import _eq
+import importlib.util as _ilu  # both equation modules are loaded by path under unique names: a bare `equations` import
+#   resolves to this block's equations.py (a regular module beats the namespace package equations/ on sys.path)
+def _load_module(name, path):
+    spec = _ilu.spec_from_file_location(name, path)
+    mod = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+sh = _load_module("eq_shunt_selfheating", REPO / "equations" / "shunt_selfheating.py")  # topic equations
+resistors_eq = _load_module("eq_resistors", REPO / "equations" / "resistors.py")  # topic equations
+ina229_eq = _load_module("ina229_equations", REPO / "blocks" / "INA229HighSideMonitor" / "equations.py")  # block equations
 
 import matplotlib.pyplot as plt  # imported after lib, which selects the Agg backend
 from matplotlib.lines import Line2D
@@ -242,80 +255,48 @@ md = []  # body sections; the header and summary are added at the end
 # x = theta_est x I^2 x R(TA + x), solved as a fixed point with R from `resistance_worst` at the element temperature.
 
 # %%
-def rworst(r0, tol, tcr, t_c):
-    """Not a DS equation: shunt resistance, ohm, from WSK2512 calc.resistance_worst (25 degC reference)."""
-    return shunt.calc.resistance_worst(r0, tol, tcr, t_c, T_REF)
+def _lim(p):
+    """(min, max) of a Param, or (x, x) for a plain number: the corners wca enumerates for that input."""
+    return (p.min, p.max) if isinstance(p, Param) else (p, p)
+
+
+def sh_args(i, r0, tol, tcr, ta):
+    """Keyword arguments of eq.shunt_selfheating.t_shunt for one case (plain floats, from the Params of the design)."""
+    (tmin, tmax), (cmin, cmax) = _lim(tol), _lim(tcr)
+    return dict(i=i, theta=THETA, r0=r0, tol_min=tmin, tol_max=tmax, tcr_min=cmin, tcr_max=cmax, ta=ta, t_ref_c=T_REF)
 
 
 def r_bound(r0, tol, tcr, t_c, side):
-    """Not a DS equation: highest ('hi') or lowest ('lo') shunt resistance over the tolerance and TCR rows at t_c (ohm)."""
-    w = wca(rworst, unit="ohm", r0=r0, tol=tol, tcr=tcr, t_c=t_c)
-    return w.max if side == "hi" else w.min
+    """Not a DS equation: highest ('hi') or lowest ('lo') shunt resistance over the tolerance and TCR rows at t_c (ohm).
+    Wrapper of eq.shunt_selfheating.r_bound with the design reference temperature T_REF."""
+    return sh.r_bound(r0, *_lim(tol), *_lim(tcr), t_c, T_REF, side)
 
 
 def rise(i, r0, tol, tcr, ta, side="hi"):
-    """Not a DS equation: ESTIMATE of the self-heating rise (degC) of the shunt at ambient ta, self-consistent:
-    x = THETA x I^2 x R(ta + x), with R = r_bound(...) at the element temperature (side 'hi' = worst-case R, the
-    largest tolerance and TCR; 'lo' = smallest). Fixed-point iteration from x = 0 until the update is below 1e-10 degC.
-    Returns (x, residual): residual = |THETA x I^2 x R(ta + x) - x| at the returned x, degC (must be below 1e-3)."""
-    x = 0.0
-    for _ in range(100):
-        x_new = THETA * i * i * r_bound(r0, tol, tcr, ta + x, side)
-        if abs(x_new - x) < 1e-10:
-            x = x_new
-            break
-        x = x_new
-    else:
-        raise RuntimeError("self-heating fixed point did not converge")
-    resid = abs(THETA * i * i * r_bound(r0, tol, tcr, ta + x, side) - x)
-    assert resid < 1e-3, f"self-heating residual {resid} degC"
-    return x, resid
+    """ESTIMATE: self-heating rise (degC) of the shunt at ambient ta, self-consistent. Wrapper of eq.shunt_selfheating.rise
+    with THETA. Returns (x, residual)."""
+    return sh.rise(i, THETA, r0, *_lim(tol), *_lim(tcr), ta, T_REF, side)
 
 
 def t_band(i, r0, tol, tcr):
-    """ESTIMATE: element temperature band (degC) at current i: min = TA min + lowest-R rise at TA min, max = TA max +
-    worst-R rise at TA max. Both ends are self-consistent (rise()); each is an extreme of the rise over the tolerance and
-    TCR rows, so the band brackets the element temperature. Linear in the wca sense, so corners are exact."""
-    lo = TA.min + rise(i, r0, tol, tcr, TA.min, "lo")[0]
-    hi = TA.max + rise(i, r0, tol, tcr, TA.max, "hi")[0]
+    """ESTIMATE: element temperature band (degC) at current i over TA min to max (wrapper of eq.shunt_selfheating.t_sh_band with r0_lo = r0_hi)."""
+    lo, hi = sh.t_sh_band(i, THETA, r0, r0, *_lim(tol), *_lim(tcr), TA.min, TA.max, T_REF)
     return Param(min=lo, max=hi, unit="degC")
 
 
-
 def power_worst(i, r0, tol, tcr, t_c):
-    """Not a DS equation: dissipation P = I^2 x R_worst at ambient t_c (WSK2512 calc.dissipation, DS p.1 and p.3 rate
-    power only, against ambient). i: A. r0: ohm. Returns: W."""
-    return shunt.calc.dissipation(i, rworst(r0, tol, tcr, t_c))
+    """Not a DS equation: dissipation (W), wrapper of eq.shunt_selfheating.power_worst at T_REF."""
+    return sh.power_worst(i, r0, tol, tcr, t_c, T_REF)
 
 
 def fs_error(i_true, r_nom, r_tol, r_tcr, t_c, gserr, gs_drift, vos25, vos_drift, cal_gain):
-    """Not a DS equation: measured minus true current (A), ambient only (shunt and INA229 both at t_c).
-
-    Derivation: R_act = resistance_worst(r_nom, r_tol, r_tcr, t_c) (shunt tolerance and TCR). The shunt carries i_true
-    and develops V = i_true x R_act, so i_seen = i_true x R_act / r_nom is the current the r_nom calibration would
-    report for that voltage. SHUNT_CAL is an integer, so the register scale is off by cal_gain = SHUNT_CAL / raw
-    (1.0 when raw is an integer); i_seen is scaled by it. The INA229 reading is then the INA229 calc.current_error (DS
-    gain and offset terms, SPEC recipe step 2) evaluated at i_seen.
-    Error = (i_seen - i_true) + current_error(i_seen, r_nom, vos25, vos_drift, gserr, gs_drift, t_c).
-    Multilinearity: R_act is linear in t_c and current_error is linear in t_c, so the error is QUADRATIC in t_c: wca
-    corners alone are not exact, and the caller samples interior points (SAMPLES).
-    i_true: A. r_nom: ohm. r_tol: fraction. r_tcr: 1/degC. t_c: degC. gserr: fraction. gs_drift: 1/degC. vos25: V.
-    vos_drift: V/degC. cal_gain: unitless. Returns: A (signed; positive = reads high)."""
-    r_act = shunt.calc.resistance_worst(r_nom, r_tol, r_tcr, t_c, T_REF)
-    i_seen = i_true * r_act / r_nom * cal_gain
-    return (i_seen - i_true) + ina.calc.current_error(i_seen, r_nom, vos25, vos_drift, gserr, gs_drift, t_c)
+    """Not a DS equation (wrapper): measured minus true current (A), ambient. Equation INA229HighSideMonitor.fs_error."""
+    return ina229_eq.fs_error(i_true, r_nom, r_tol, r_tcr, t_c, gserr, gs_drift, vos25, vos_drift, cal_gain, T_REF)
 
 
 def fs_error_sh(i_true, r_nom, r_tol, r_tcr, t_sh, t_amb, gserr, gs_drift, vos25, vos_drift, cal_gain):
-    """Not a DS equation: fs_error with self-heating (ESTIMATE). The shunt resistance is evaluated at the shunt element
-    temperature t_sh, and the INA229 gain and offset drift at the ambient t_amb. Same derivation as fs_error otherwise.
-    Multilinearity: t_sh enters R_act linearly and t_amb enters the INA229 gain and offset linearly, and no variable
-    appears squared. The function is therefore MULTILINEAR in the two separate temperatures (t_sh, t_amb), so wca
-    corners are exact (checked with interior samples in section 5).
-    i_true: A. r_nom: ohm. r_tol: fraction. r_tcr: 1/degC. t_sh, t_amb: degC. Returns: A (signed; positive = reads high)."""
-    r_act = shunt.calc.resistance_worst(r_nom, r_tol, r_tcr, t_sh, T_REF)
-    i_seen = i_true * r_act / r_nom * cal_gain
-    return (i_seen - i_true) + ina.calc.current_error(i_seen, r_nom, vos25, vos_drift, gserr, gs_drift, t_amb)
+    """ESTIMATE (wrapper): fs_error with the shunt at the element temperature t_sh. Equation INA229HighSideMonitor.fs_error_sh."""
+    return ina229_eq.fs_error_sh(i_true, r_nom, r_tol, r_tcr, t_sh, t_amb, gserr, gs_drift, vos25, vos_drift, cal_gain, T_REF)
 
 
 def fs_for(r_nom, code_, cal_gain, vos_key, samples, i=None):
@@ -370,6 +351,7 @@ X_SH, _ = rise(I_MAX, R_NOM, TOL_W, TCR_W, TA.max, "hi")
 VS_SH = I_MAX * r_bound(R_NOM, TOL, TCR, TA.max + X_SH, "hi")  # V
 VS_MARGIN = ADC_LIM[ADCRANGE] - VS_SH
 PW = wca(power_worst, unit="W", i=I_MAX, r0=R_NOM, tol=TOL, tcr=TCR, t_c=TA)  # ambient worst dissipation (rating basis)
+_eq.case("eq.shunt_selfheating.p_at", args=dict(i=I_MAX, r0=R_NOM, tol_min=TOL.min, tol_max=TOL.max, tcr_min=TCR.min, tcr_max=TCR.max, t_c=TA.max, t_ref_c=T_REF), result=PW.max, key="p_shunt_w")
 PW_MARGIN = RATED - PW.max
 R_WORST = r_bound(R_NOM, TOL, TCR, TA.max, "hi")  # largest shunt resistance at TA 70 degC (ambient)
 MWV = shunt.calc.max_working_voltage(RATED, R_WORST)  # DS p.2, (P x R)^1/2 at the rated power
@@ -413,7 +395,8 @@ def save(fig, name):
 # (`vdiff_adcr0_full`, DS p.5).
 
 # %%
-VSENSE_MAX_MV = math.ceil(round(VS_SH * 1e4, 6)) / 10  # mV: self-heated worst Vsense rounded UP to 0.1 mV (vsense_max)
+VSENSE_MAX_MV = ina229_eq.vsense_round_up_mv(VS_SH)  # mV: self-heated worst Vsense rounded UP to 0.1 mV (vsense_max)
+_eq.case("INA229HighSideMonitor.vsense_max_v", args={"vs_v": VS_SH}, result=VSENSE_MAX_MV / 1e3, key="vsense_max")
 VS_AMB = I_MAX * R_WORST  # V, reference: ambient resistance at TA 70 degC
 
 md += ["## 1. Shunt operating point", ""]
@@ -469,25 +452,29 @@ md += [
 
 # %%
 def rated_at(ta):
-    """Rated power (W) at ambient ta: DERATING curve (curve-based above the knee), x DERATE."""
-    return shunt.calc.rated_power(ta_c=ta, **RATED_KW) * DERATE
+    """Rated power (W) at ambient ta: DERATING curve (curve-based above the knee), x DERATE (eq.shunt_selfheating.rated_at)."""
+    return sh.rated_at(ta, RATED_KW["p70"], RATED_KW["knee_c"], RATED_KW["zero_c"], DERATE)
 
 
 def p_at(i, ta):
-    """Worst-case dissipation (W) at current i and ambient ta, ambient resistance (rating basis)."""
-    return wca(power_worst, unit="W", i=i, r0=R_NOM, tol=TOL, tcr=TCR, t_c=ta).max
+    """Largest worst-case dissipation (W) at current i and ambient ta, ambient resistance (eq.shunt_selfheating.p_at)."""
+    return sh.p_at(i, R_NOM, *_lim(TOL), *_lim(TCR), ta, T_REF)
 
 
 def t_shunt(i, ta):
-    """ESTIMATE: shunt element temperature (degC) at current i and ambient ta, self-consistent (worst-case R)."""
-    return ta + rise(i, R_NOM, TOL_W, TCR_W, ta, "hi")[0]
+    """ESTIMATE: shunt element temperature (degC) at current i and ambient ta, self-consistent (eq.shunt_selfheating.t_shunt)."""
+    return sh.t_shunt(i, THETA, R_NOM, *_lim(TOL_W), *_lim(TCR_W), ta, T_REF)
 
 
 def rise_at(i, ta):
-    return rise(i, R_NOM, TOL_W, TCR_W, ta, "hi")[0]
+    """ESTIMATE: self-heating rise (degC) at current i and ambient ta, worst resistance (eq.shunt_selfheating.rise, side hi)."""
+    return sh.rise(i, THETA, R_NOM, *_lim(TOL_W), *_lim(TCR_W), ta, T_REF, "hi")[0]
 
 
-T_HOT_5 = t_shunt(I_MAX, TA.max)  # degC, ESTIMATE
+_eq.case("eq.shunt_selfheating.rated_at", args=dict(ta_c=TA.max, p70=RATED_KW["p70"], knee_c=RATED_KW["knee_c"],
+         zero_c=RATED_KW["zero_c"], derate=DERATE), result=rated_at(TA.max), key="p_rating_w")
+T_HOT_5 = _eq.case("eq.shunt_selfheating.t_shunt", args=sh_args(I_MAX, R_NOM, TOL_W, TCR_W, TA.max),
+                   result=t_shunt(I_MAX, TA.max), key="t_element_c")  # degC, ESTIMATE
 T_MARGIN_5 = T_ELEM_LIMIT - T_HOT_5
 T_RISE_5 = rise_at(I_MAX, TA.max)  # degC, self-consistent
 T_RISE_LOW = rise_at(I_LOW, TA.max)  # degC
@@ -819,9 +806,10 @@ OFF_FS_PCT = max(abs(VOS_P.min), abs(VOS_P.max)) / (R_NOM * I_MAX) * 100  # % of
 # %%
 def t_sh_band(i):
     """ESTIMATE: operating element temperature band (degC) at current i over TA 0 to 70 degC. The solder-heat shift moves
-    the rise (rise scales with R): the low end uses R - S_MAX at TA min, the high end R + S_MAX at TA max."""
-    return Param(min=TA.min + rise(i, R_NOM - S_MAX, TOL_W, TCR_W, TA.min, "lo")[0],
-                 max=TA.max + rise(i, R_NOM + S_MAX, TOL_W, TCR_W, TA.max, "hi")[0], unit="degC")
+    the rise (rise scales with R): the low end uses R - S_MAX at TA min, the high end R + S_MAX at TA max
+    (wrapper of eq.shunt_selfheating.t_sh_band)."""
+    lo, hi = sh.t_sh_band(i, THETA, R_NOM - S_MAX, R_NOM + S_MAX, *_lim(TOL_W), *_lim(TCR_W), TA.min, TA.max, T_REF)
+    return Param(min=lo, max=hi, unit="degC")
 
 
 T_CAL = Param(min=CAL_TA + rise(CAL_I, R_NOM - S_MAX, TOL_W, TCR_W, CAL_TA, "lo")[0],
@@ -829,41 +817,36 @@ T_CAL = Param(min=CAL_TA + rise(CAL_I, R_NOM - S_MAX, TOL_W, TCR_W, CAL_TA, "lo"
 T_CAL_NOM = CAL_TA + rise(CAL_I, R_NOM, ZERO_P, ZERO_P, CAL_TA, "hi")[0]  # nominal cal element temperature (base value)
 
 
+def worst_corner(fn, **kwargs):
+    """(args, value) of fn at the corner of the wca enumeration (samples = 0) where |value| is largest. Params give their
+    min and max; plain numbers stay fixed. The arguments are plain floats (the case the report calls worst)."""
+    names = list(kwargs)
+    choices = [_lim(kwargs[k]) if isinstance(kwargs[k], Param) else (kwargs[k],) for k in names]
+    best = None
+    for combo in itertools.product(*choices):
+        args = dict(zip(names, combo))
+        val = fn(**args)
+        if best is None or abs(val) > abs(best[1]):
+            best = (args, val)
+    return best
+
+
 def meas_i(i_true, tau, alpha, s_abs, t_el, t_amb, gserr, gs_drift, vos25, vos_drift, cal_gain=1.0):
-    """Not a DS equation: INA229 current reading (A) before any calibration, for true current i_true. The shunt is
-    resistance_worst(R_NOM, tau, alpha, t_el) + s_abs (initial tolerance, TCR at element temperature t_el, solder-heat
-    shift). The INA229 gain and offset are calc.current_error at ambient t_amb (DS p.5 terms). cal_gain: SHUNT_CAL scale.
-    Returns: A (positive = reads high)."""
-    r_act = shunt.calc.resistance_worst(R_NOM, tau, alpha, t_el, T_REF) + s_abs
-    i_seen = i_true * r_act / R_NOM * cal_gain
-    return i_seen + ina.calc.current_error(i_seen, R_NOM, vos25, vos_drift, gserr, gs_drift, t_amb)
+    """Not a DS equation (wrapper): INA229 current reading (A) before calibration. Equation INA229HighSideMonitor.meas_i."""
+    return ina229_eq.meas_i(i_true, R_NOM, T_REF, tau, alpha, s_abs, t_el, t_amb, gserr, gs_drift, vos25, vos_drift, cal_gain)
 
 
 def fs_uncal_error(i_true, tau, alpha, s_abs, t_sh, t_amb, gserr, gs_drift, vos25, vos_drift, cal_gain):
-    """Not a DS equation: uncalibrated BOL error (A), measured minus true. No calibration, so every term of meas_i stays.
-    Returns: A (positive = reads high)."""
-    return meas_i(i_true, tau, alpha, s_abs, t_sh, t_amb, gserr, gs_drift, vos25, vos_drift, cal_gain) - i_true
+    """Not a DS equation (wrapper): uncalibrated BOL error (A). Equation INA229HighSideMonitor.fs_uncal_error."""
+    return ina229_eq.fs_uncal_error(i_true, R_NOM, T_REF, tau, alpha, s_abs, t_sh, t_amb, gserr, gs_drift, vos25, vos_drift,
+                                    cal_gain)
 
 
 def fs_cal_error(i_true, tau, alpha, s_abs, t_cal, t_sh, t_amb, gserr, gs_drift, vos25, vos_drift, e_ref, q_cal):
-    """Not a DS equation: calibrated BOL error (A) after ONE-POINT GAIN calibration at CAL_I and CAL_TA.
-
-    At calibration the unit reads m_cal = meas_i(CAL_I; element t_cal, ambient CAL_TA) + q_cal (q_cal: 1 LSB quantisation
-    of that reading). The reference is CAL_I x (1 + e_ref). One gain k = CAL_I (1 + e_ref) / m_cal is written, so the
-    operating reading is k x meas_i(i_true; element t_sh, ambient t_amb) and the error is that minus i_true.
-
-    What the gain absorbs, exactly: a term that scales the whole reading by the same factor at the cal point is removed.
-    The shunt tolerance, the solder-heat shift, GSERR and the SHUNT_CAL rounding are such terms (they cancel in k x m / i,
-    residual 0). What remains: e_ref; the shunt TCR between the operating element temperature and the cal element
-    temperature (the cal element sits at CAL_TA plus its own rise at CAL_I); the INA229 gain drift relative to CAL_TA
-    (GS_DRFT x (TA - CAL_TA)); the offset drift; and the offset away from the cal point. The offset is NOT a gain: Vos/R
-    adds a fixed current, so its share of the reading is Vos/(i R) at i and Vos/(CAL_I R) at the cal point. The gain
-    fixes only the share at CAL_I, leaving Vos/(i R) - Vos/(CAL_I R) at other currents. Its drift is the offset drift term.
-    The 1 LSB of the operating reading is added outside this function (section 5b totals).
-    Returns: A (positive = reads high)."""
-    m_cal = meas_i(CAL_I, tau, alpha, s_abs, t_cal, CAL_TA, gserr, gs_drift, vos25, vos_drift) + q_cal
-    k = CAL_I * (1.0 + e_ref) / m_cal
-    return k * meas_i(i_true, tau, alpha, s_abs, t_sh, t_amb, gserr, gs_drift, vos25, vos_drift) - i_true
+    """Not a DS equation (wrapper): calibrated BOL error (A) after one-point gain calibration at CAL_I and CAL_TA.
+    Equation INA229HighSideMonitor.fs_cal_error."""
+    return ina229_eq.fs_cal_error(i_true, R_NOM, T_REF, CAL_I, CAL_TA, tau, alpha, s_abs, t_cal, t_sh, t_amb, gserr, gs_drift,
+                                  vos25, vos_drift, e_ref, q_cal)
 
 
 BASE_UNCAL = dict(tau=0.0, alpha=0.0, s_abs=0.0, t_sh=T_REF, t_amb=T_REF, gserr=0.0, gs_drift=0.0, vos25=0.0,
@@ -1025,6 +1008,15 @@ def mc_extremes(fn, i, base, active, n=20000, seed=7):
 # %%
 UN_FS, UN_LO = total_uncal(I_MAX), total_uncal(I_LOW)
 CA_FS, CA_LO = total_cal(I_MAX), total_cal(I_LOW)
+# the worst corner of each judged stack-up (value in A). The judged keys are in %, so these cases carry no values.json key.
+_ARGS_UN = {**dict(i_true=I_MAX, r_nom=R_NOM, t_ref_c=T_REF), **BASE_UNCAL, **uncal_active(I_MAX)}
+_ARGS_UN_W, _VAL_UN_W = worst_corner(ina229_eq.fs_uncal_error, **_ARGS_UN)
+assert _VAL_UN_W in (UN_FS.min, UN_FS.max), "worst uncalibrated corner does not reproduce the wca result"
+_eq.case("INA229HighSideMonitor.fs_uncal_error", args=_ARGS_UN_W, result=_VAL_UN_W)
+_ARGS_CAL = {**dict(i_true=I_MAX, r_nom=R_NOM, t_ref_c=T_REF, cal_i=CAL_I, cal_ta=CAL_TA), **BASE_CAL, **cal_active(I_MAX)}
+_ARGS_CAL_W, _VAL_CAL_W = worst_corner(ina229_eq.fs_cal_error, **_ARGS_CAL)
+assert _VAL_CAL_W in (CA_FS.min, CA_FS.max), "worst calibrated corner does not reproduce the wca result"
+_eq.case("INA229HighSideMonitor.fs_cal_error", args=_ARGS_CAL_W, result=_VAL_CAL_W)
 FS_UN_LO, FS_UN_HI, FS_UNCAL_PCT = judged(UN_FS, I_MAX)
 FS_CAL_LO, FS_CAL_HI, FS_CAL_PCT = judged(CA_FS, I_MAX)
 LO_UN_LO, LO_UN_HI, LO_UNCAL_PCT = judged(UN_LO, I_LOW)
@@ -1191,20 +1183,7 @@ md += [
 # ## Bus-voltage error (section 7)
 
 # %%
-def vbus_error(v_true, vos_bus, vos_bus_drift, vos_bus_psrr, dvs, gberr, gb_drift, t_c):
-    """Not a DS equation: bus-voltage measurement error, measured minus true (V).
-
-    Derivation: measured = v_true x (1 + gberr + gb_drift x (T - 25)) + vos_bus + vos_bus_drift x (T - 25)
-                           + vos_bus_psrr x dVS
-    where gberr = GBERR (DS p.5, VBUS voltage gain error), gb_drift = GB_DRFT (DS p.5), vos_bus = Vos_bus at 25 degC
-    (DS p.5), vos_bus_drift = dVos/dT for VBUS (DS p.5), vos_bus_psrr = VBUS offset vs VS (DS p.5, mV/V converted to a
-    fraction by the loader) and dVS = VS deviation from the PSRR reference, V. The linear-in-T temperature recipe is
-    SPEC step 2. The result is multilinear in the wca inputs, so corners are exact.
-    v_true: V. vos_bus, vos_bus_drift: V, V/degC. vos_bus_psrr: V/V. dvs: V. gberr, gb_drift: fraction, 1/degC.
-    t_c: degC. Returns: V (signed; positive = reads high)."""
-    gain = gberr + gb_drift * (t_c - 25.0)
-    measured = v_true * (1.0 + gain) + vos_bus + vos_bus_drift * (t_c - 25.0) + vos_bus_psrr * dvs
-    return measured - v_true
+vbus_error = ina229_eq.vbus_error  # Not a DS equation; no design globals (equation INA229HighSideMonitor.vbus_error)
 
 
 bus_rows = []
@@ -1286,18 +1265,9 @@ T_POWER = [TA.min + k * (TA.max - TA.min) / (T_SAMPLES_PWR + 1) for k in range(T
 
 def power_error(i_true, v_true, r_tol, r_tcr, gserr, gs_drift, vos25, vos_drift, cal_gain, lsb_i,
                 vos_bus, vos_bus_drift, gberr, gb_drift, lsb_v, t_c):
-    """Not a DS equation: fractional error of the INA229 power reading P = V x I, from the current error and the bus-
-    voltage error combined at one shared ambient t_c.
-
-    Derivation: the current reading is i_true + e_I, with e_I = fs_error (shunt tolerance and TCR, gain, offset, SHUNT_CAL
-    scale; SPEC recipe step 2) + lsb_i. The bus reading is v_true + e_V, with e_V = vbus_error (gain, offset, drift;
-    PSRR term excluded, typical only) + lsb_v. The power reading is (i_true + e_I) x (v_true + e_V), so the fractional
-    error is (1 + e_I / i_true)(1 + e_V / v_true) - 1. Both errors are quadratic in t_c (the TCR and drift products), so
-    the caller takes the min and max over the T_POWER points as well as the corners.
-    i_true: A. v_true: V. t_c: degC. Returns: fraction (signed; positive = reads high)."""
-    e_i = fs_error(i_true, R_NOM, r_tol, r_tcr, t_c, gserr, gs_drift, vos25, vos_drift, cal_gain) + lsb_i
-    e_v = vbus_error(v_true, vos_bus, vos_bus_drift, 0.0, 0.0, gberr, gb_drift, t_c) + lsb_v
-    return (i_true + e_i) * (v_true + e_v) / (i_true * v_true) - 1.0
+    """Not a DS equation (wrapper): fractional error of the INA229 power reading. Equation INA229HighSideMonitor.power_error."""
+    return ina229_eq.power_error(i_true, v_true, R_NOM, r_tol, r_tcr, gserr, gs_drift, vos25, vos_drift, cal_gain, lsb_i,
+                                 vos_bus, vos_bus_drift, gberr, gb_drift, lsb_v, t_c, T_REF)
 
 
 def power_band(i, v, t_points=None):
@@ -1414,16 +1384,16 @@ ZV = ina.param("zvbus_25c")  # ohm, VBUS input impedance (min 800 kohm, typ 1 Mo
 IB = ina.param("ib_25c")  # A, IN+/IN- input bias (+/-2.5 nA max), 25 degC only
 
 # ALERT_N pull-up: 10 kohm from V3V3 (DESIGN CHOICE R_PULLUP), tolerance and TCR from the ERJ-3EKF library row. The
-# library's tolerance row is measured at 20 degC (ERJ note), so the tolerance term uses t_ref_c = 20; the TCR term is
-# referenced to 25 degC (the TCR test start, same note). With tcr = 0 the library function is R0 (1 + tol), so the two
-# references are applied separately.
-ERJ_TREF_TOL = 20.0  # degC, tolerance row reference (library note)
+# library's tolerance row is measured at 20 degC (ERJ note), but the tolerance term has no temperature dependence here
+# (with tcr = 0 the library function is R0 (1 + tol)); the TCR term is referenced to 25 degC (the TCR test start, same
+# note) and applied separately by the equation.
 ERJ_TREF_TCR = 25.0  # degC, TCR test start (library note)
 
 
 def erj_r_worst(r0, tol, tcr, t_c):
-    """Not a DS equation: ERJ-3EKF worst-case resistance: tolerance referenced to 20 degC, TCR referenced to 25 degC."""
-    return erj.calc.resistance_worst(r0, tol, 0.0, t_c, ERJ_TREF_TOL) * (1.0 + tcr * (t_c - ERJ_TREF_TCR))
+    """Not a DS equation (wrapper): ERJ-3EKF worst-case resistance, tolerance without a temperature term, TCR referenced to 25 degC.
+    Equation eq.resistors.erj_worst."""
+    return resistors_eq.erj_worst(r0, tol, tcr, t_c, ERJ_TREF_TCR)
 
 
 R_PU_MPN = erj.mpn(R_PULLUP)
@@ -1988,4 +1958,5 @@ print(f"Power error at {I_MAX:g} A: {VBUS_LO:g} V {pct(PW_5[VBUS_LO][0])} to +{p
       f"{VBUS_HI:g} V {pct(PW_5[VBUS_HI][0])} to +{pct(PW_5[VBUS_HI][1])} %")
 print(f"INA229 Tj at TA {TA.max:g}: V3V3 only {TJ_V3:.4g} degC, all power {TJ_ALL:.4g} degC (ESTIMATE, typ rtheta_ja)")
 print(f"Quiescent V3V3 worst {mw(TOT_V3_WORST)} mW; typ 25 degC {mw(TOT_V3_ACTIVE_TYP)} mW")
+_eq.write_cases(FIG_DIR / "equation-cases.json")
 print(f"Wrote {MD_PATH}, {FIG_DIR / 'values.json'} and charts in {FIG_DIR}")

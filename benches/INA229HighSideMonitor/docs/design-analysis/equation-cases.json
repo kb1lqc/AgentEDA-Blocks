@@ -1,0 +1,99 @@
+{
+ "cases": [
+  {
+   "args": {
+    "alpha": 3.5e-05,
+    "cal_i": 6.0,
+    "cal_ta": 25.0,
+    "e_ref": 0.001,
+    "gs_drift": 2e-05,
+    "gserr": -0.0005,
+    "i_true": 6.0,
+    "q_cal": -1.1444091796875e-05,
+    "r_nom": 0.01,
+    "s_abs": -0.00055,
+    "t_amb": 70.0,
+    "t_cal": 58.809843905767174,
+    "t_ref_c": 25.0,
+    "t_sh": 108.28115917311327,
+    "tau": -0.005,
+    "vos25": -1e-06,
+    "vos_drift": 1e-08
+   },
+   "id": "INA229HighSideMonitor.fs_cal_error",
+   "key": null,
+   "result": 0.022472458393619554
+  },
+  {
+   "args": {
+    "alpha": 3.5e-05,
+    "cal_gain": 1.0,
+    "gs_drift": 2e-05,
+    "gserr": 0.0005,
+    "i_true": 6.0,
+    "r_nom": 0.01,
+    "s_abs": 0.00055,
+    "t_amb": 70.0,
+    "t_ref_c": 25.0,
+    "t_sh": 108.28115917311327,
+    "tau": 0.005,
+    "vos25": 1e-06,
+    "vos_drift": 1e-08
+   },
+   "id": "INA229HighSideMonitor.fs_uncal_error",
+   "key": null,
+   "result": 0.38665009572758624
+  },
+  {
+   "args": {
+    "vs_v": 0.060471547620752165
+   },
+   "id": "INA229HighSideMonitor.vsense_max_v",
+   "key": "vsense_max",
+   "result": 0.0605
+  },
+  {
+   "args": {
+    "i": 6.0,
+    "r0": 0.01,
+    "t_c": 70.0,
+    "t_ref_c": 25.0,
+    "tcr_max": 3.5e-05,
+    "tcr_min": -3.5e-05,
+    "tol_max": 0.005,
+    "tol_min": -0.005
+   },
+   "id": "eq.shunt_selfheating.p_at",
+   "key": "p_shunt_w",
+   "result": 0.36236983500000003
+  },
+  {
+   "args": {
+    "derate": 1.0,
+    "knee_c": 70.0,
+    "p70": 1.0,
+    "ta_c": 70.0,
+    "zero_c": 170.0
+   },
+   "id": "eq.shunt_selfheating.rated_at",
+   "key": "p_rating_w",
+   "result": 1.0
+  },
+  {
+   "args": {
+    "i": 6.0,
+    "r0": 0.01,
+    "t_ref_c": 25.0,
+    "ta": 70.0,
+    "tcr_max": 3.5e-05,
+    "tcr_min": -3.5e-05,
+    "theta": 100.0,
+    "tol_max": 0.005,
+    "tol_min": -0.005
+   },
+   "id": "eq.shunt_selfheating.t_shunt",
+   "key": "t_element_c",
+   "result": 106.28292857245117
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+# Records of equations/resistors.py (docs/spec/equations.md). Written by hand from the function bodies; `verified`
+# is written only by `tools/equations.py stamp`, run by a person.
+
+[equation.erj_worst]
+title = "ERJ-3EKF worst-case resistance at temperature (tolerance times the TCR factor referenced to 25 degC)"
+kind = "derived"
+latex = [
+  'R = R_0\,(1+\varepsilon)\,\bigl(1 + \alpha\,(T - T_\mathrm{ref,tcr})\bigr)',
+  'R_0\,(1+\varepsilon) = R_\mathrm{ERJ}\bigl(R_0,\varepsilon,0,T,T\bigr)\ \text{(library resistance_worst with a zero TCR term)}',
+]
+cite = "not a datasheet equation; tolerance row param.tol of the library ERJ-3EKF component.toml (DS PDF p.3 Ratings, ERJ3EK row; DS PDF p.2 code F), TCR row tcr_10r_1m (DS PDF p.4, T.C.R. test at +25 degC / +155 degC)"
+note = "As a single-part relation (ERJ-3EKF only) it belongs in the library ERJ-3EKF equations on the next library release. The tolerance term has no temperature dependence here (the library function is called with a zero TCR, so its reference temperature is irrelevant and t_c is passed); the 20 degC reference of the library tolerance row is therefore not used. The TCR term is applied separately as (1 + alpha (T - 25 degC)); 25 degC is the start of the T.C.R. test (component.toml note, DS p.4) and is passed as t_ref_tcr by both analyses. The library ERJ-3EKF has no equation record, so this does not extend one."
+reuse_search = "find: erj ERJ-3EKF resistance tcr temperature reference worst; found INA229HighSideMonitor.erj_r_worst (identical arithmetic to the TPS48000HighSideSwitch erj_r_worst): promoted to this topic equation, both blocks call it. No ERJ record in the library. Called: the ERJ-3EKF calc.py resistance_worst (no record)."
+
+[equation.erj_worst.symbols]
+r0 = { tex = 'R_0', meaning = "nominal resistance (plain value, e.g. a pull-up or a divider resistor)", unit = "ohm" }
+tol = { tex = '\varepsilon', meaning = "tolerance row of the ERJ part, as a fraction", unit = "1" }
+tcr = { tex = '\alpha', meaning = "TCR row of the ERJ part, 1/degC", unit = "1/degC" }
+t_c = { tex = 'T', meaning = "ambient temperature", unit = "degC" }
+t_ref_tcr = { tex = 'T_\mathrm{ref,tcr}', meaning = "reference temperature of the TCR row (25 degC, the start of the T.C.R. test)", unit = "degC" }
+result = { tex = 'R', meaning = "worst-case resistance at temperature", unit = "ohm" }
+
+[equation.erj_worst.constants]
+tcr_reference = { value = 25.0, unit = "degC", basis = "TCR reference temperature passed as t_ref_tcr by both analyses: the start of the ERJ-3EKF T.C.R. test (DS PDF p.4)" }
