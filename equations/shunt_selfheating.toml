@@ -134,6 +134,7 @@ latex = [
 ]
 cite = "not a datasheet equation; WSK2512 dissipation (P = I^2 R) of WSK2512 resistance_worst; DS p.1 and p.3 rate power only, against ambient"
 reuse_search = "find: dissipation power i2 resistance; WSK2512.dissipation and WSK2512.resistance_worst (both used, not copied)"
+verified = "human:kb1lqc 2026-11-30 equation-review eq.shunt_selfheating.power_worst hash d714bb9e3c95"
 
 [equation.power_worst.symbols]
 i = { tex = 'I', meaning = "current through the shunt (either sign)", unit = "A" }
