@@ -2,7 +2,7 @@
   "block": "INA229HighSideMonitor",
   "instance": "INA",
   "report": "benches/INA229HighSideMonitor/docs/design-analysis.md",
-  "library": "v0.9.0",
+  "library": "v0.10.0",
   "topology": "blocks/INA229HighSideMonitor/topology.toml",
   "inputs": {
     "rows": 53,

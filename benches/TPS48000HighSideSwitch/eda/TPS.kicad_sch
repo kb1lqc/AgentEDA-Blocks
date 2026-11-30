@@ -1,7 +1,7 @@
 (kicad_sch
 	(version 20260306)
 	(generator "diode")
-	(generator_version "0.4.105")
+	(generator_version "0.4.106")
 	(uuid "f7f61e53-408b-54f1-bc25-d52d0cce3d49")
 	(paper "USLedger")
 	(title_block
@@ -9,7 +9,7 @@
 		(date "2026-11-16")
 		(rev "A")
 		(company "Bryce Salmi Consulting")
-		(comment 1 "github.com/kb1lqc/circuit-blocks @ 9ebdb74: blocks/TPS48000HighSideSwitch")
+		(comment 1 "github.com/kb1lqc/circuit-blocks @ 70f814b: blocks/TPS48000HighSideSwitch")
 		(comment 2 "Reference sheet: TPS48000 high-side switch, on-block shunt, latch-off, status")
 		(comment 3 "Author: Bryce Salmi")
 	)

@@ -15,7 +15,7 @@ vendor = ["code.diode.computer/**"]
 "github.com/kb1lqc/zener-library/components/TexasInstruments/INA229AIDGS@0.6" = "0.6.0"
 "github.com/kb1lqc/zener-library/components/TexasInstruments/TPS48000QDGXQ1@0.7" = "0.7.0"
 "github.com/kb1lqc/zener-library/components/Vishay/WSK2512-LOW@0.6" = "0.6.0"
-"github.com/kb1lqc/zener-library/components/Vishay/WSK2512@0.6" = "0.6.0"
+"github.com/kb1lqc/zener-library/components/Vishay/WSK2512@0.7" = "0.7.0"
 
 [access]
 allow = ["*"]
