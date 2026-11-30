@@ -7,7 +7,7 @@ Usage (repo root):
 <version> is the library release tag (v0.9.0). Steps: analysis/_zl.py ZL_VERSION; `pcb add <dep>@<latest component
 version>` for every library dependency in blocks/*/pcb.toml (latest = highest components/<Mfr>/<Value>/vA.B.C tag
 reachable from the library HEAD); `pcb sync`; tools/check_env.py; per bench `pcb build -Dwarnings`,
-`pcb apply schematic --no-open`, the block's analysis.py; tools/schematic/export_pdf.sh.
+`pcb apply schematic --no-open`, the block's analysis.py, `bind.py --write-spec`, `equations.py index`; then bind, equations check and check_reports as CI runs them; tools/schematic/export_pdf.sh.
 --commit: commit the bump, stamp sheet hashes, re-export PDFs, commit again, then run check_sync.sh on explicit bench
 paths and print its RESULT line (never pushes, never --no-verify).
 --skip-schematic: no pcb apply, no export_pdf, no stamping (machines without KiCad); check_sync is skipped too.
@@ -207,6 +207,14 @@ def execute(repo, library, version, items, commit, skip_schematic, out):
         else:
             run.step(f"pcb apply schematic --no-open {zen}", ["pcb", "apply", "schematic", "--no-open", zen])
         run.step(f"analysis blocks/{block}", [py, f"blocks/{block}/analysis.py"])
+        if (repo / "blocks" / block / "topology.toml").exists():  # the generated account in spec.md names the library version
+            run.step(f"tools/bind.py --write-spec {block}", [py, "tools/bind.py", "--write-spec", block])
+    if (repo / "docs" / "EQUATIONS.md").exists():  # lists the library's equations: regenerate against the new release
+        run.step("tools/equations.py index", [py, "tools/equations.py", "index"])
+    # CI's own checks, locally: a generated file this script missed fails here with its name, not in CI
+    run.step("tools/bind.py", [py, "tools/bind.py"])
+    run.step("tools/equations.py check", [py, "tools/equations.py", "check"])
+    run.step("tools/check_reports.py", [py, "tools/check_reports.py"])
     if skip_schematic:
         out("skipped export_pdf.sh (--skip-schematic)")
     else:
