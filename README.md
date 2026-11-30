@@ -82,6 +82,9 @@ signed off yet.
 3. Tick only what matches the page. Stamps reach this repo with the next library release and version bump.
 
 ### Reviewing formulas
+This is the current, rough version: a static page of formulas. A worked-calculation page with a stamp button, like the
+library's, is planned (issue #26).
+
 1. Run `python3 tools/equations.py page --out-dir <folder> <Block>` and open the page. Each formula gets a card with the
    math, what every symbol means, where it came from, and its result recomputed with the real numbers from the analysis.
 2. Compare the card with its source. Check units and signs. Choices such as "we picked this resistor" are listed
@@ -104,6 +107,12 @@ git clone --branch "$(sed -n 's/^ZL_VERSION = "\(.*\)"/\1/p' AgentEDA-Blocks/ana
 git -C AgentEDA-Blocks config core.hooksPath tools/git      # checks run automatically on commit
 python3.12 -m venv .venv && .venv/bin/pip install matplotlib
 ```
+
+Activate the venv in every terminal you use for these tools (`source .venv/bin/activate`), and check `python3 --version`
+says 3.12. Two errors you may meet:
+- `every state shows UNKNOWN` or `running Python 3.14`: you're not on 3.12.
+- `library ... has no lib/equations.py`: your library checkout isn't at the `ZL_VERSION` tag. Re-clone it, or set
+  `ZENER_LIBRARY` to a clean checkout of that tag, and run `python3 tools/check_env.py`.
 
 Why Python 3.12: the stamps depend on how Python reads the code, and that differs between versions. On any other
 version the stamps show UNKNOWN and stamping is refused. Keep the library outside this repo (`pcb` refuses nested
