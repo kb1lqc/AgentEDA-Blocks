@@ -2,111 +2,132 @@
 
 [![verify](https://github.com/kb1lqc/AgentEDA-Blocks/actions/workflows/verify.yml/badge.svg)](https://github.com/kb1lqc/AgentEDA-Blocks/actions/workflows/verify.yml) [![INA229HighSideMonitor](https://img.shields.io/github/v/tag/kb1lqc/AgentEDA-Blocks?filter=blocks/INA229HighSideMonitor/*&label=INA229HighSideMonitor)](https://github.com/kb1lqc/AgentEDA-Blocks/tags) [![TPS48000HighSideSwitch](https://img.shields.io/github/v/tag/kb1lqc/AgentEDA-Blocks?filter=blocks/TPS48000HighSideSwitch/*&label=TPS48000HighSideSwitch)](https://github.com/kb1lqc/AgentEDA-Blocks/tags)
 
-Reusable circuit blocks in [Zener](https://docs.pcb.new) (`pcb` 0.4.x). A block is a versioned package that boards
-import by URL. Each ships a worst-case analysis a board reruns for its own values, a bench board and an arranged
-reference schematic. Parts come from the component library ([zener-library](https://github.com/kb1lqc/zener-library),
-the `AgentEDA-Parts` repo). One rule decides who checks what: **a person checks what a machine cannot.**
+Small, proven pieces of circuit that you drop onto a board instead of redesigning each time.
 
-## Blocks
+Each block is a finished mini-design (say, a current monitor) written in [Zener](https://docs.pcb.new). It comes with
+a worst-case analysis that shows how the circuit behaves at its limits, a test board, and a reference schematic. The
+parts inside come from the component library, [AgentEDA-Parts](https://github.com/kb1lqc/AgentEDA-Parts) (still
+called `zener-library` in the code for now).
 
-| Block | What | Reference instance |
+The idea behind it: AI agents do the writing and the number-crunching, and **a person checks the things a machine can't**,
+such as a value read off a datasheet page or the formula behind a result. Nothing is called checked until a person has
+looked.
+
+## The blocks
+
+| Block | What it does | Designed for |
 |---|---|---|
-| [`INA229HighSideMonitor`](blocks/INA229HighSideMonitor/) | High-side current, bus voltage, power, energy monitor; Kelvin shunt; SPI | 12-40 V, 6 A ([analysis](benches/INA229HighSideMonitor/docs/design-analysis.md), [PDF](benches/INA229HighSideMonitor/docs/INA229HighSideMonitor_bench.pdf)) |
-| [`TPS48000HighSideSwitch`](blocks/TPS48000HighSideSwitch/) | High-side load switch: N-FET, slew-limited turn-on, shunt short-circuit latch-off, PGOOD | 12-40 V, 6 A ([analysis](benches/TPS48000HighSideSwitch/docs/design-analysis.md), [PDF](benches/TPS48000HighSideSwitch/docs/TPS48000HighSideSwitch_bench.pdf)) |
+| [`INA229HighSideMonitor`](blocks/INA229HighSideMonitor/) | Measures current, voltage, power and energy on a supply line, over SPI | 12-40 V, 6 A. [Analysis](benches/INA229HighSideMonitor/docs/design-analysis.md), [schematic PDF](benches/INA229HighSideMonitor/docs/INA229HighSideMonitor_bench.pdf) |
+| [`TPS48000HighSideSwitch`](blocks/TPS48000HighSideSwitch/) | Switches a supply line on and off. Starts up gently, and shuts off and stays off if there's a short | 12-40 V, 6 A. [Analysis](benches/TPS48000HighSideSwitch/docs/design-analysis.md), [schematic PDF](benches/TPS48000HighSideSwitch/docs/TPS48000HighSideSwitch_bench.pdf) |
 
-Ports, configs, limits and open items: each block's `spec.md`.
+Each block's `spec.md` has its connections, settings, limits and open questions.
 
-## How it fits together
+## How the pieces fit
 
 ```mermaid
 flowchart LR
-  LIB[zener-library<br/>parts: rows + equations<br/>pinned by ZL_VERSION]
-  subgraph Block["blocks/&lt;Block&gt;"]
-    ZEN[".zen module<br/>circuit = source of truth"]
-    EQ["equations.py + .toml<br/>registered equations"]
-    AN[analysis.py]
+  LIB["Component library<br/>checked part data<br/>and datasheet formulas"]
+  subgraph Block["One block"]
+    ZEN["The circuit (.zen file)<br/>the source of truth"]
+    EQ["Its formulas<br/>(equations.py)"]
+    AN["analysis.py<br/>works out the worst case"]
   end
   LIB --> ZEN
   LIB --> AN
-  ZEN -- bind.py: netlist values --> AN
+  ZEN -- "circuit values" --> AN
   EQ --> AN
-  AN --> REP["bench docs/<br/>design-analysis, values.json<br/>generated, never edited"]
-  ZEN --> SCH["bench schematic + PDF<br/>presentation only"]
-  ZEN -- "pcb add + Module()" --> BOARD[your board]
-  AN -- "rerun per instance" --> BOARD
+  AN --> REP["Analysis report<br/>generated, never hand-edited"]
+  ZEN --> SCH["Schematic and PDF<br/>for reading"]
+  ZEN -- "pcb add" --> BOARD["Your board"]
+  AN -- "rerun with your values" --> BOARD
 ```
 
-## Verify and review
+The circuit lives in the `.zen` file. Everything else, including the report and the schematic, is made from it.
+
+## Who checks what
+
+A machine re-checks everything it can, every time. A person is needed for two things:
+
+1. **Numbers taken from a datasheet** (a table, a graph, a formula). Someone compares each one to the page.
+2. **Formulas.** Each calculation behind a reported result is one named function with a short write-up. Someone reads
+   it once and confirms it's right. That sign-off then applies everywhere the formula is used.
+
+The sign-offs are called **stamps**. Only people stamp, never an agent, and stamps go in their own small pull request
+so they're easy to review.
 
 ```mermaid
 flowchart TD
-  CHG[Change .zen / analysis / params] --> V["python3 tools/verify.py<br/>env, build, reports, bind, equations, sync"]
-  V -- PASS --> PRE["python3 tools/preflight.py<br/>CI's steps; before push or PR"]
-  PRE --> PR[Pull request]
-  PR --> CI[CI: same checks + review packet]
-  CI --> OK{"Report says<br/>UNVERIFIED INPUTS<br/>or unstamped equations?"}
-  OK -- no --> MERGE[Merge]
-  OK -- yes --> H
-  subgraph H["Human review: separate stamp-only PRs"]
-    P["Parts rows<br/>tools/review_packet.py, then<br/>tools/review.py --block in the library"]
-    Q["Equations<br/>tools/equations.py page, then stamp"]
+  CHG["You change the circuit or analysis"] --> V["Run verify<br/>builds, regenerates, cross-checks"]
+  V --> PRE["Run preflight<br/>the same checks CI will run"]
+  PRE --> PR["Open a pull request"]
+  PR --> CI["CI repeats the checks<br/>and lists anything unchecked"]
+  CI --> Q{"Anything still<br/>unchecked by a person?"}
+  Q -- "No" --> MERGE["Merge"]
+  Q -- "Yes" --> H
+  subgraph H["A person reviews, in separate stamp-only PRs"]
+    P["Datasheet numbers<br/>(done in the library repo)"]
+    E["Formulas<br/>(done here)"]
   end
-  H --> BUMP["Library release + ZL_VERSION bump<br/>(tools/bump_library.py)"]
+  H --> BUMP["New library release,<br/>then update the pinned version here"]
   BUMP --> V
 ```
 
-**Parts rows (library data a block reads).** A machine re-proves derived values; a person ticks every value read from a
-datasheet table, figure or equation against the page image. List what a block still needs:
-`python3 tools/review_packet.py <Block> --out-dir <dir>`, then in the library repo
-`python3 tools/review.py --block <Block> --blocks-repo <this repo>`. Stamps land in the library and reach this repo
-through a release and a `ZL_VERSION` bump. Until then a report reads `PASS (UNVERIFIED INPUTS)`.
+Until the datasheet numbers are stamped, a report says `PASS (UNVERIFIED INPUTS)`. The design may be fine, but it isn't
+signed off yet.
 
-**Equations (each reported calculation).** Every number a report judges comes from a registered equation: a pure function
-in `blocks/<Block>/equations.py` (or `equations/<topic>.py`) plus a record in `equations.toml` (LaTeX, symbols, cite).
-Review one equation once; the stamp follows it to every use.
-1. `python3 tools/equations.py page --out-dir <dir> [<Block>]`: one card per equation with the formula, symbols, source, and
-   the function recomputed at the analysis's own arguments.
-2. Compare the card with the source it cites and check units and signs. Selections such as chosen resistor values are
-   listed as "not equations" with their reason.
-3. `python3 tools/equations.py stamp <id>` (your terminal, Python 3.12). A stamp is invalid after any edit to the function
-   or record. Library equations are stamped in the library repo.
+### Reviewing datasheet numbers
+1. See which numbers a block uses that nobody has checked: `python3 tools/review_packet.py <Block> --out-dir <folder>`.
+2. In the library repo, run `python3 tools/review.py --block <Block> --blocks-repo <this repo>`. It opens a page with each
+   number beside its datasheet image and a tick box.
+3. Tick only what matches the page. Stamps reach this repo with the next library release and version bump.
 
-Agents never stamp. A stamp-only review PR carries nothing else. The index of all equations is
-[`docs/EQUATIONS.md`](docs/EQUATIONS.md) (generated); the contract is [`docs/spec/equations.md`](docs/spec/equations.md).
+### Reviewing formulas
+1. Run `python3 tools/equations.py page --out-dir <folder> <Block>` and open the page. Each formula gets a card with the
+   math, what every symbol means, where it came from, and its result recomputed with the real numbers from the analysis.
+2. Compare the card with its source. Check units and signs. Choices such as "we picked this resistor" are listed
+   separately, with the reason, and need no tick.
+3. Stamp what you approve: `python3 tools/equations.py stamp <id>` (use Python 3.12, in your own terminal). Editing the
+   formula afterwards cancels the stamp, which is on purpose.
 
-## Setup
+The list of every formula is [`docs/EQUATIONS.md`](docs/EQUATIONS.md); the rules are in
+[`docs/spec/equations.md`](docs/spec/equations.md).
+
+## Getting set up
+
+You need `pcb` 0.4.x ([install](https://docs.pcb.new)), Python 3.12 with matplotlib, and KiCad 10 for schematics.
 
 ```sh
-# pcb 0.4.x: https://docs.pcb.new ; Python 3.12 with matplotlib; KiCad 10 for schematics
 git clone https://github.com/kb1lqc/AgentEDA-Blocks.git
-# library checkout beside this repo, at the tag in ZL_VERSION (analysis/_zl.py):
+# The component library goes in a folder next to this repo, at the version pinned in analysis/_zl.py (ZL_VERSION):
 git clone --branch "$(sed -n 's/^ZL_VERSION = "\(.*\)"/\1/p' AgentEDA-Blocks/analysis/_zl.py)" \
   https://github.com/kb1lqc/zener-library.git zener-library
-git -C AgentEDA-Blocks config core.hooksPath tools/git     # commit hook: env and schematic-sync checks
+git -C AgentEDA-Blocks config core.hooksPath tools/git      # checks run automatically on commit
 python3.12 -m venv .venv && .venv/bin/pip install matplotlib
 ```
 
-The library checkout must stay outside this repo (`pcb` rejects a nested `[workspace]`); `ZENER_LIBRARY` overrides the
-path. Use Python 3.12: equation hashes and stamps come from `ast.dump`, which differs between minors (other versions
-read UNKNOWN and stamping is refused).
+Why Python 3.12: the stamps depend on how Python reads the code, and that differs between versions. On any other
+version the stamps show UNKNOWN and stamping is refused. Keep the library outside this repo (`pcb` refuses nested
+projects); set `ZENER_LIBRARY` if yours lives elsewhere.
 
-## Everyday commands (repo root)
+## Everyday commands
 
-| Do | Command |
+Run these from the repo root.
+
+| I want to... | Run |
 |---|---|
-| Build a bench | `pcb build -Dwarnings benches/<Block>/bench.zen` |
+| Build a block's test board | `pcb build -Dwarnings benches/<Block>/bench.zen` |
 | Regenerate a report | `python3 blocks/<Block>/analysis.py` |
-| Check everything after a change | `python3 tools/verify.py [bench]` (schematic gates: `--schematic <bench>`) |
-| Before a push or PR | `python3 tools/preflight.py` |
-| Equations: new block, check, index | `python3 tools/equations.py new-block <Block>` / `check` / `index` |
-| Schematic notes, PDF, sync | `tools/schematic/update_notes.py`, `export_pdf.sh`, `check_sync.sh` (must print `IN SYNC`) |
-| New library release | `python3 tools/bump_library.py <tag> [--commit]` |
+| Check everything after a change | `python3 tools/verify.py` |
+| Check the schematic too | `python3 tools/verify.py --schematic benches/<Block>` |
+| Run CI's checks before I push | `python3 tools/preflight.py` |
+| Start the formulas for a new block | `python3 tools/equations.py new-block <Block>` |
+| Update schematic notes, PDFs, sync | `tools/schematic/update_notes.py`, `export_pdf.sh`, `check_sync.sh` (wants `IN SYNC`) |
+| Move to a new library release | `python3 tools/bump_library.py <tag>` |
 
-Circuit changes go in the `.zen`; KiCad edits are presentation only. Reports (`design-analysis.*`, charts, `values.json`)
-are generated and never hand-edited; `tools/check_reports.py` fails a stale one. Analysis design values come from the
-`.zen` netlist (`tools/bind.py`); `params.json` holds analysis-only inputs (`docs/spec/blocks.md` "Binding").
+Two habits keep this repo trustworthy. Change the circuit only in the `.zen`; KiCad edits are for presentation. And never
+hand-edit a generated report: rerun the analysis, and `verify` will tell you if one is stale.
 
-## Use a block on a board
+## Using a block on your board
 
 ```sh
 pcb add github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor@<version>
@@ -116,17 +137,17 @@ pcb add github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor@<version>
 INA229HighSideMonitor = Module("github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor/INA229HighSideMonitor.zen")
 ```
 
-Per instance, from a checkout at the same tag:
-`python3 blocks/<Block>/analysis.py --params <instance.json> --out <board docs dir> --instance <NAME>`, then stamp the
-reference sheet onto the board with `tools/schematic/stamp_block.py`.
+Then rerun the analysis with your own values, from a checkout at the same version:
+`python3 blocks/<Block>/analysis.py --params <your.json> --out <your docs folder> --instance <NAME>`.
+To copy the reference schematic onto your board, use `tools/schematic/stamp_block.py`.
 
-## Layout
+## What's where
 
 | Path | What |
 |---|---|
-| `blocks/<Block>/` | `<Block>.zen`, `reference.zen`, `spec.md`, `analysis.py`, `equations.*`, `topology.toml`, `pcb.toml` |
-| `benches/<Block>/` | `bench.zen`, `params.json`, `eda/` (sheets), generated `docs/` |
-| `equations/`, `analysis/` | Shared topic equations; shared analysis helpers |
-| `tools/`, `docs/` | Checks, generators, hooks; specs (`docs/spec/`) and briefs |
+| `blocks/<Block>/` | The block: circuit, spec, analysis, formulas |
+| `benches/<Block>/` | Its test board, schematic sheets and generated reports |
+| `equations/`, `analysis/` | Formulas and helpers shared between blocks |
+| `tools/`, `docs/` | Checks and generators; specs and agent briefs |
 
-New block, step by step: [CONTRIBUTING.md](CONTRIBUTING.md).
+Adding a new block, step by step: [CONTRIBUTING.md](CONTRIBUTING.md).
