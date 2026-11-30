@@ -12,6 +12,17 @@
 # 4. Each committed sheet's title-block hash is its own last-change commit (tools/schematic/stamp_hash.py --check).
 # Run after any human review in KiCad, and before committing (the pre-commit hook runs it).
 setopt nullglob
+# Sheets in $1 and $2 are the same design when they differ at most in the (generator_version ...) line, which records
+# the pcb release that wrote them and changes with any pcb upgrade (fp-lib-table must match exactly).
+_same_but_generator() {
+  local a=$1 b=$2 f n
+  for f in $a/*.kicad_sch; do
+    n=${f:t}
+    [[ -f $b/$n ]] || return 1
+    diff -q <(grep -v '(generator_version ' $f) <(grep -v '(generator_version ' $b/$n) >/dev/null || return 1
+  done
+  [[ ! -f $a/fp-lib-table && ! -f $b/fp-lib-table ]] || diff -q $a/fp-lib-table $b/fp-lib-table >/dev/null
+}
 repo=$PWD
 zens=("$@")
 (( ${#zens} )) || zens=(benches/*/bench.zen)
@@ -33,6 +44,8 @@ for zen in $zens; do
   out=$(cd $tmp && pcb apply schematic --no-open $zen 2>&1 | grep -E 'schematic (unchanged|updated|created)' | tail -1)
   if [[ $out == *unchanged* ]]; then
     echo "      OK: applying the .zen changes nothing in the schematic"
+  elif _same_but_generator $repo/$eda $tmp/$eda; then
+    echo "      OK: applying the .zen changes only the generator_version field (the pcb that wrote the sheets differs from this one; not a design change)"
   else
     echo "      DRIFT: applying the .zen would change the schematic ($out)"
     for f in $repo/$eda/*.kicad_sch; do
