@@ -21,6 +21,7 @@ fields). One table per function; `check` verifies what it can:
     value  = 25.0                  # optional: a typed design value (only with a design-choice source)
     [fs_error.sanity]
     set    = { vos25 = 0.0 }       # overrides applied to the inputs
+    pick   = [0, 2]                # optional: compare only these elements of a tuple result
     expect = "0.0"                 # Python expression over the (overridden) inputs and math; checked to 1e-9
     text   = "the sentence a person can verify by hand"
 
@@ -39,7 +40,14 @@ REL = 1e-9
 
 
 def num(v):
-    """Short, stable text of a number."""
+    """Short, stable text of a number; a sequence or array is shown as its first elements and its length."""
+    if hasattr(v, "tolist") and not isinstance(v, (int, float)):
+        v = v.tolist()
+    if isinstance(v, (list, tuple)):
+        shown = ", ".join(num(x) for x in v[:4])
+        return f"({shown}{', ... ' + str(len(v)) + ' items' if len(v) > 4 else ''})"
+    if callable(v):
+        return "(function)"
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return str(v)
     if v == 0:
@@ -139,13 +147,16 @@ def library_row(ref, load_part):
     return getattr(load_part(part).param(key), field)
 
 
-def resolve_inputs(spec, params, case_args, load_part):
+def resolve_inputs(spec, params, case_args, load_part, defaults=None):
     """(args dict, [problem]) of a worked example: every function parameter needs a value from the case, a library row
     or a typed value, and a `source` label."""
     args, problems = {}, []
     inputs = spec.get("inputs", {})
+    defaults = defaults or {}
     for p in params:
         e = inputs.get(p)
+        if p not in inputs and isinstance(defaults.get(p), dict):
+            e = defaults[p]  # the block-wide source label of this argument name ([_inputs.<arg>])
         if not isinstance(e, dict) or not str(e.get("source", "")).strip():
             problems.append(f"input '{p}' has no source label")
             continue
@@ -153,7 +164,7 @@ def resolve_inputs(spec, params, case_args, load_part):
             if "row" in e:
                 args[p] = float(library_row(e["row"], load_part))
             elif "value" in e:
-                args[p] = float(e["value"])
+                args[p] = e["value"] if isinstance(e["value"], (list, str)) else float(e["value"])
             else:
                 key = e.get("from", p)
                 if case_args is None or key not in case_args:
@@ -169,10 +180,22 @@ def resolve_inputs(spec, params, case_args, load_part):
 
 
 def close(a, b):
+    """Equal to 1e-9 relative (1e-15 absolute); sequences, arrays and None compare element by element."""
+    if a is None or b is None:
+        return a is b
+    if hasattr(a, "tolist"):
+        a = a.tolist()
+    if hasattr(b, "tolist"):
+        b = b.tolist()
+    if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
+        return (isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)) and len(a) == len(b)
+                and all(close(x, y) for x, y in zip(a, b)))
+    if isinstance(a, (str, bool)) or isinstance(b, (str, bool)):
+        return a == b
     return abs(a - b) <= REL * max(abs(a), abs(b), 1e-300) or abs(a - b) <= 1e-15
 
 
-def model(eq, fn, spec, case_args, load_part):
+def model(eq, fn, spec, case_args, load_part, defaults=None):
     """The data of one worked card, or (None, [problems]). Everything numeric comes from running fn."""
     import inspect
     params = list(inspect.signature(fn).parameters)
@@ -181,18 +204,21 @@ def model(eq, fn, spec, case_args, load_part):
         if not str(spec.get(k, "")).strip():
             problems.append(f"worked.toml: missing '{k}'")
     args, p2 = resolve_inputs(spec, [p for p in params if not _has_default(fn, p) or p in spec.get("inputs", {})],
-                              case_args, load_part)
+                              case_args, load_part, defaults)
     problems += p2
     if problems:
         return None, problems
     result, loc = trace_locals(fn, args)
     steps, fdef = parse_steps(eq.src)
     values = {**args, **{k: v for k, v in loc.items() if isinstance(v, (int, float))}}
+    values = {k: v for k, v in values.items() if isinstance(v, (int, float))}
     rows = [{"name": s["name"], "words": s["words"], "unit": s["unit"], "expr": s["expr"],
              "subst": substituted(s["node"], values), "value": loc.get(s["name"])} for s in steps]
     for r in rows:
-        if r["value"] is None or not r["words"]:
-            problems.append(f"step '{r['name']}' needs a `# words [unit]` comment" if not r["words"] else f"step '{r['name']}' has no value")
+        if not r["words"]:
+            problems.append(f"step '{r['name']}' needs a `# words [unit]` comment")
+        elif r["name"] not in loc:
+            problems.append(f"step '{r['name']}' was not reached in the case")
     budget = []
     for name in spec.get("budget", []):
         row = next((r for r in rows if r["name"] == name), None)
@@ -209,16 +235,20 @@ def model(eq, fn, spec, case_args, load_part):
         try:
             got = fn(**a2)
             want = eval(str(s["expect"]), {"__builtins__": {}}, {**a2, "math": math})
+            if s.get("pick"):  # compare only these elements of a tuple result
+                got, want = [got[i] for i in s["pick"]], list(want)
             if not close(got, want):
                 problems.append(f"sanity test: function gives {num(got)}, expected {num(want)}")
-            sanity = {"set": s.get("set", {}), "expect": s["expect"], "text": s.get("text", ""), "got": got, "want": want}
+            sanity = {"set": s.get("set", {}), "expect": s["expect"], "text": s.get("text", ""), "got": got, "want": want,
+                      "pick": s.get("pick")}
         except Exception as ex:
             problems.append(f"sanity test: {type(ex).__name__}: {ex}")
     else:
         problems.append("worked.toml: missing [sanity] test")
     sym = eq.record.get("symbols", {})
+    srcs = {**{k: v for k, v in (defaults or {}).items() if isinstance(v, dict)}, **spec.get("inputs", {})}
     inputs = [{"name": p, "meaning": sym.get(p, {}).get("meaning", ""), "unit": sym.get(p, {}).get("unit", ""),
-               "value": args[p], "source": spec["inputs"][p]["source"]} for p in params if p in args]
+               "value": args[p], "source": srcs[p]["source"]} for p in params if p in args]
     return {"purpose": spec["purpose"], "compare": spec["compare"], "omitted": spec.get("omitted", ""), "inputs": inputs,
             "steps": rows, "budget": budget, "result": result, "return_expr": return_expr(fdef),
             "result_unit": sym.get("result", {}).get("unit", ""), "result_meaning": sym.get("result", {}).get("meaning", ""),

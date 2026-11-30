@@ -9,7 +9,7 @@ Usage (repo root; `--root R` and `--zl DIR` go before the command):
   python3 tools/equations.py review [<Block>] [--dry-run] [--no-browser]   local page with tick boxes and one button: stamp branch, verify, PR (a PERSON runs it)
   python3 tools/equations.py stamp [--who LOGIN] <id | prefix:fn> ...   a PERSON writes `verified` (never an agent)
   python3 tools/equations.py inline [<Block>] [--update]  inline-arithmetic count vs blocks/<Block>/inline-baseline.toml; lists the first 20 lines
-  python3 tools/equations.py new-block <Block>           scaffold blocks/<Block>/{equations.py,equations.toml,inline-baseline.toml}
+  python3 tools/equations.py new-block <Block>           scaffold blocks/<Block>/{equations.py,equations.toml,worked.toml,inline-baseline.toml}
   python3 tools/equations.py new <id> [--home topic:<name>|block:<Block>]   TODO record for a function already written (needs a library release)
   python3 tools/equations.py lint [<Block> | <id>]       record quality lint (needs a library release)
   python3 tools/equations.py dossier [<Block> | <id>] [--out FILE]   per-equation reviewer dossier (needs a library release)
@@ -298,6 +298,10 @@ public equation of this module and need no record. One result per function. Run 
 before writing a function; add its record with `python3 tools/equations.py new {block}.<fn>`. Library part equations are
 loaded by path from the library's calc.py and called, never copied.
 
+Write each body the way an engineer writes it on paper: the physical relation first, then the small corrections in the
+order they happen; one named step per line, `name = expr  # plain words [unit]` (the comment is the step's purpose on the
+review card); no `extends` chains; cut zero or negligible terms and say so in worked.toml. Add its card to worked.toml.
+
 Load this module from blocks/{block}/analysis.py by path under a unique module name; a bare `import equations` resolves to
 another block's module:
 
@@ -309,6 +313,23 @@ another block's module:
 
 import math  # noqa: F401
 '''
+NEW_BLOCK_WORKED = (
+    "# Worked-calculation cards of blocks/{block} (docs/spec/equations.md, \"Worked cards\"). Display only, not hashed. Once this\n"
+    "# file exists, `check` requires one [<fn>] card for every public equation of the block. Write each function body as\n"
+    "# one named step per line, `name = expr  # plain words [unit]`, the physical relation first.\n"
+    "#\n"
+    "# [_inputs.<arg>]            block-wide source label of an argument name, used by every card that has the argument\n"
+    "# source = \"design choice: ... | datasheet: <part> row <key>, p.N | equation <id>\"\n"
+    "#\n"
+    "# [<fn>]\n"
+    "# purpose = \"one sentence: what it calculates and why the design needs it\"\n"
+    "# case    = \"<name of a recorded case: id {block}.<name>>\"     # its same-named arguments are the inputs\n"
+    "# compare = \"units, sign, the one or two cited numbers that drive the result\"\n"
+    "# omitted = \"terms cut because they are zero or negligible here\"\n"
+    "# budget  = [\"step\", ...]                                      # optional: steps that add up to the result\n"
+    "# [<fn>.inputs.<arg>]        only to override: source, from (case arg), row (library row), value (typed, labelled)\n"
+    "# [<fn>.sanity]\n"
+    "# set = {{ arg = 0.0 }}  ;  expect = \"python expression over the inputs\"  ;  text = \"what a person can verify by hand\"\n")
 NEW_BLOCK_TOML = (
     "# Records of blocks/{block}/equations.py (docs/spec/equations.md). One [equation.<fn>] per public function; add each\n"
     "# with `python3 tools/equations.py new {block}.<fn>`. `verified` is written only by `tools/equations.py stamp`, run by a person.\n"
@@ -316,12 +337,13 @@ NEW_BLOCK_TOML = (
 
 
 def new_block(root, block):
-    """Scaffold blocks/<Block>/equations.py, equations.toml and inline-baseline.toml; (rc, message). Writes nothing when a file exists."""
+    """Scaffold blocks/<Block>/equations.py, equations.toml, worked.toml and inline-baseline.toml; (rc, message). Writes nothing when a file exists."""
     if not BLOCK_NAME.match(block):
         return 2, f"bad block name '{block}'"
     d = Path(root) / "blocks" / block
     files = {"equations.py": NEW_BLOCK_PY.format(block=block, mod=block.lower()),
              "equations.toml": NEW_BLOCK_TOML.format(block=block),
+             "worked.toml": NEW_BLOCK_WORKED.format(block=block),
              BASELINE: "count = 0\n"}
     exist = [n for n in files if (d / n).exists()]
     if exist:
@@ -520,8 +542,13 @@ class Repo:
             specs, problems = eq_worked.load_sidecar(self.root / "blocks" / block / "worked.toml")
             self.findings += [Finding(block, p) for p in problems]
             by_fn = {e.fn: e for e in self.own if self.home.get(e.id) == ("block", block)}
+            defaults = specs.pop("_inputs", {})
             for fn in sorted(set(specs) - set(by_fn)):
                 self.findings.append(Finding(block, f"worked.toml: [{fn}] is not an equation of this block"))
+            has_sidecar = (self.root / "blocks" / block / "worked.toml").is_file()
+            for fn, eq in sorted(by_fn.items()):  # a block with a worked.toml needs a card for every equation
+                if has_sidecar and fn not in specs and eq.state != "UNKNOWN":
+                    self._fail(eq, "worked.toml: no [" + fn + "] card (purpose, case, compare, inputs, sanity)")
             for fn, spec in sorted(specs.items()):
                 eq = by_fn.get(fn)
                 if eq is None or not eq.src or eq.state == "UNKNOWN":
@@ -531,7 +558,7 @@ class Repo:
                     self._fail(eq, f"worked.toml: no recorded case '{block}.{spec['case']}'")
                     continue
                 try:
-                    m, probs = eq_worked.model(eq, self._fn(eq), spec, case["args"] if case else None, load_part)
+                    m, probs = eq_worked.model(eq, self._fn(eq), spec, case["args"] if case else None, load_part, defaults)
                 except Exception as e:  # a card that cannot be built is a finding, never a crash
                     m, probs = None, [f"{type(e).__name__}: {e}"]
                 for pr in probs:

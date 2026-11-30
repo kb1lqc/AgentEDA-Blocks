@@ -1,0 +1,559 @@
+# Worked-calculation cards of the TPS48000HighSideSwitch equations (docs/spec/equations.md, "Worked cards").
+# Display only (not hashed). [_inputs.<arg>] is the source label of an argument name for every card that has it; a card
+# overrides it under [<fn>.inputs.<arg>]. Every number on a card is produced by running the function (tools/eq_worked.py).
+
+[_inputs.base]
+source = "equation tj_steady (Tj before the ramp), recorded case"
+[_inputs.bolo]
+source = "datasheet row through the analysis, see the equation's cite: WSK2512-LOW solder beginning-of-life shift, ohm part"
+[_inputs.bolp]
+source = "datasheet row through the analysis, see the equation's cite: WSK2512-LOW solder beginning-of-life shift, percent part"
+[_inputs.c]
+source = "design choice: TMR capacitor (bench.zen)"
+[_inputs.c1]
+source = "design choice: gate capacitor C1 (bench.zen)"
+[_inputs.cl]
+source = "design choice: load capacitance (params.json)"
+[_inputs.d_max]
+source = "datasheet row through the analysis, see the equation's cite: capacitor drift at -10 degC, maximum"
+[_inputs.d_min]
+source = "datasheet row through the analysis, see the equation's cite: capacitor drift at -10 degC, minimum"
+[_inputs.dielectric]
+source = "design choice: capacitor dielectric of the part"
+[_inputs.f_hi]
+source = "design choice: high resistor factor over tolerance and temperature"
+[_inputs.f_lo]
+source = "design choice: low resistor factor over tolerance and temperature"
+[_inputs.g175]
+source = "ESTIMATE: typical ratio Rds(8.24 V) / Rds(10 V) at 175 degC, from the datasheet rows"
+[_inputs.g25]
+source = "ESTIMATE: typical ratio Rds(8.24 V) / Rds(10 V) at 25 degC, from the datasheet rows"
+[_inputs.i]
+source = "design choice: current of the case (params.json: design or fault current)"
+[_inputs.i_des]
+source = "design choice: design current (params.json)"
+[_inputs.i_en]
+source = "datasheet row through the analysis, see the equation's cite: EN/UVLO pin leakage row"
+[_inputs.i_fault]
+source = "design choice: fault current (params.json)"
+[_inputs.i_ov]
+source = "datasheet row through the analysis, see the equation's cite: OV pin leakage row"
+[_inputs.io]
+source = "datasheet row through the analysis, see the equation's cite: OV pin leakage row"
+[_inputs.ir_ohm]
+source = "datasheet row through the analysis, see the equation's cite: C1 insulation resistance row"
+[_inputs.iu]
+source = "datasheet row through the analysis, see the equation's cite: EN/UVLO pin leakage row"
+[_inputs.l]
+source = "design choice: loop inductance (params.json)"
+[_inputs.lay]
+source = "datasheet: SOA line layout, recorded case"
+[_inputs.lay125]
+source = "datasheet: SOA line layout at TC 125 degC"
+[_inputs.lay25]
+source = "datasheet: SOA line layout at TC 25 degC"
+[_inputs.load]
+source = "design choice: load type of the turn-on case (CC constant current, else resistive)"
+[_inputs.node]
+source = "design choice: which node: 'u' EN/UVLO, 'o' OV"
+[_inputs.norm]
+source = "datasheet: Rds(on) versus Tj curve points (Diagram 10, typical)"
+[_inputs.oks]
+source = "equation evaluate of this block (pass flags at each grid voltage), recorded case"
+[_inputs.ovf]
+source = "datasheet row through the analysis, see the equation's cite: OV falling threshold rows (min, max)"
+[_inputs.ovr]
+source = "datasheet row through the analysis, see the equation's cite: OV rising threshold rows (min, max)"
+[_inputs.r]
+source = "equation r_hi or r_lo of this block (shunt resistance), recorded case"
+[_inputs.r0]
+source = "design choice: shunt value (WSK2512-LOW, params.json and spec.md)"
+[_inputs.r1]
+source = "design choice: ladder resistor R1 (bench.zen)"
+[_inputs.r2]
+source = "design choice: ladder resistor R2 (bench.zen)"
+[_inputs.r2_ohm]
+source = "design choice: damping resistor R2 (bench.zen)"
+[_inputs.r3]
+source = "design choice: ladder resistor R3 (bench.zen)"
+[_inputs.r_div]
+source = "design choice: ladder resistors R1, R2, R3 (bench.zen)"
+[_inputs.r_fault]
+source = "equation r_hi at the fault temperature, recorded case"
+[_inputs.rds10]
+source = "datasheet row through the analysis, see the equation's cite: Rds(on) at 10 V maximum row"
+[_inputs.rf_hi]
+source = "design choice: high resistor factor over tolerance"
+[_inputs.rf_lo]
+source = "design choice: low resistor factor over tolerance"
+[_inputs.rthja]
+source = "datasheet row through the analysis, see the equation's cite: junction-to-ambient thermal resistance row"
+[_inputs.rthjc]
+source = "datasheet row through the analysis, see the equation's cite: junction-to-case thermal resistance max row"
+[_inputs.s]
+source = "equation slew_rate of this block (ramp slew), recorded case"
+[_inputs.side]
+source = "design choice: which self-heating direction the case follows (hi: highest R, lo: lowest R)"
+[_inputs.soa125]
+source = "datasheet: SOA curve rows at TC 125 degC (typical only)"
+[_inputs.soa25]
+source = "datasheet: SOA curve rows at TC 25 degC (typical only)"
+[_inputs.t]
+source = "caller: time of the case"
+[_inputs.t_ref_c]
+source = "assumption: reference temperature of the shunt resistance, the datasheet states none"
+[_inputs.ta]
+source = "design choice: ambient temperature (params.json)"
+[_inputs.ta_max]
+source = "design choice: maximum ambient (params.json)"
+[_inputs.table]
+source = "datasheet: SOA curve rows (typical only), recorded case"
+[_inputs.tc_max]
+source = "datasheet row through the analysis, see the equation's cite: capacitor temperature coefficient, maximum"
+[_inputs.tc_min]
+source = "datasheet row through the analysis, see the equation's cite: capacitor temperature coefficient, minimum"
+[_inputs.tcr]
+source = "datasheet row through the analysis, see the equation's cite: WSK2512-LOW TCR row, worst-case corner"
+[_inputs.theta]
+source = "ESTIMATE: shunt thermal resistance from the WSK2512-LOW derating curve (DS p.3), supplied by the analysis"
+[_inputs.tj]
+source = "equation tj_steady or caller (junction temperature of the case), recorded case"
+[_inputs.tj0]
+source = "equation tj_steady (Tj before the fault), recorded case"
+[_inputs.tjmax]
+source = "datasheet row through the analysis, see the equation's cite: maximum junction temperature row"
+[_inputs.tol]
+source = "datasheet row through the analysis, see the equation's cite: WSK2512-LOW tolerance row, worst-case corner"
+[_inputs.tol_max]
+source = "datasheet row through the analysis, see the equation's cite: capacitor tolerance, maximum"
+[_inputs.tol_min]
+source = "datasheet row through the analysis, see the equation's cite: capacitor tolerance, minimum"
+[_inputs.tp]
+source = "design choice: pulse width of the case"
+[_inputs.uvf]
+source = "datasheet row through the analysis, see the equation's cite: UVLO falling threshold rows (min, max)"
+[_inputs.uvr]
+source = "datasheet row through the analysis, see the equation's cite: UVLO rising threshold rows (min, max)"
+[_inputs.v]
+source = "datasheet row through the analysis, see the equation's cite: V(TMR_SC) threshold row, worst-case corner"
+[_inputs.v_bst_max]
+source = "datasheet row through the analysis, see the equation's cite: V(BST-SRC) maximum row"
+[_inputs.v_c1_max_v]
+source = "design choice: maximum voltage across C1 (params.json / bus range)"
+[_inputs.v_off_max]
+source = "datasheet row through the analysis, see the equation's cite: V(G) - V(S) maximum, OFF state row"
+[_inputs.v_on_max]
+source = "datasheet row through the analysis, see the equation's cite: V(G) - V(S) maximum, ON state row"
+[_inputs.v_v]
+source = "equation of this block (sense voltage), recorded case"
+[_inputs.vb]
+source = "design choice: bus voltage of the case (params.json)"
+[_inputs.vbr]
+source = "datasheet row through the analysis, see the equation's cite: V(BR)DSS minimum row"
+[_inputs.vbs]
+source = "design choice: grid of bus voltages (params.json)"
+[_inputs.vbst]
+source = "datasheet row through the analysis, see the equation's cite: V(BST-SRC) row"
+[_inputs.vbus]
+source = "design choice: bus voltage of the case (params.json)"
+[_inputs.vbus_hi]
+source = "design choice: maximum bus voltage (params.json)"
+[_inputs.vds]
+source = "design choice: drain-source voltage of the case"
+[_inputs.vin]
+source = "design choice: bus voltage of the case"
+[_inputs.vmax]
+source = "datasheet row through the analysis, see the equation's cite: V(SCP) maximum"
+[_inputs.vmin]
+source = "datasheet row through the analysis, see the equation's cite: V(SCP) minimum"
+[_inputs.vsd_max]
+source = "datasheet row through the analysis, see the equation's cite: body-diode forward drop maximum row"
+[_inputs.vth]
+source = "datasheet row through the analysis, see the equation's cite: threshold row of the case"
+[_inputs.z]
+source = "datasheet row through the analysis, see the equation's cite: thermal impedance at the fault duration (ZthJC curve)"
+[_inputs.zt_t]
+source = "datasheet: ZthJC single-pulse curve, time points (Diagram 5)"
+[_inputs.zt_z]
+source = "datasheet: ZthJC single-pulse curve, impedance points (Diagram 5)"
+
+[r_hi]
+purpose = "Highest shunt resistance at an element temperature: tolerance, TCR and the solder shift all pushed up. The trip-current minimum and the shunt dissipation limits need the worst-high resistance."
+case = "r_hi"
+compare = "Units ohm. Compare with r0 x (1 + tolerance) x (1 + TCR x dT) plus the solder shift; the TCR sign is chosen to raise R."
+omitted = "Aging is not included: this is beginning of life."
+
+[r_hi.sanity]
+set = { tol = 0.0, tcr = 0.0, bolp = 0.0, bolo = 0.0 }
+expect = "r0"
+text = "With no tolerance, TCR or solder shift the resistance is the nominal value."
+
+[r_lo]
+purpose = "Lowest shunt resistance at an element temperature: tolerance, TCR and the solder shift all pushed down. The trip-current maximum and the sense-voltage limit need the worst-low resistance."
+case = "r_lo"
+compare = "Units ohm. Compare with r0 x (1 + tolerance) x (1 + TCR x dT) minus the solder shift; the tolerance row is negative here."
+omitted = "Aging is not included: this is beginning of life."
+
+[r_lo.sanity]
+set = { tol = 0.0, tcr = 0.0, bolp = 0.0, bolo = 0.0 }
+expect = "r0"
+text = "With no tolerance, TCR or solder shift the resistance is the nominal value."
+
+[sh_elem]
+purpose = "Shunt element temperature at a current and ambient: the element heats itself, which changes its resistance, which changes the heating. Needed for the shunt dissipation and trip-current corners."
+case = "sh_elem"
+compare = "Units degC. ESTIMATE: theta comes from the derating curve. Compare with ambient plus theta x I^2 x R at the element temperature."
+omitted = "The fixed point stops at 1e-9 or 400 steps; a rise that has not converged is used as it stands."
+
+[sh_elem.sanity]
+set = { i = 0.0 }
+expect = "ta"
+text = "With no current there is no self-heating, so the element is at ambient."
+
+[trip_i_min]
+purpose = "Lowest load current at which the sense voltage can reach the V(SCP) minimum, with the highest self-heated shunt resistance. It is the smallest current that may trip the short-circuit protection."
+case = "trip_i_min"
+compare = "Units A. Compare with vmin divided by the highest shunt resistance: self-heating lowers the answer slightly."
+omitted = "Aging is not included."
+
+[trip_i_min.sanity]
+set = { tol = 0.0, tcr = 0.0, bolp = 0.0, bolo = 0.0, theta = 0.0 }
+expect = "vmin / r0"
+text = "With a perfect shunt and no self-heating the trip current is vmin divided by the nominal resistance."
+
+[trip_i_max]
+purpose = "Highest load current at which the sense voltage stays below the V(SCP) maximum, with the lowest self-heated shunt resistance. It is the largest current that may still not trip."
+case = "trip_i_max"
+compare = "Units A. Compare with vmax divided by the lowest shunt resistance: self-heating raises the answer slightly."
+omitted = "Aging is not included."
+
+[trip_i_max.sanity]
+set = { tol = 0.0, tcr = 0.0, bolp = 0.0, bolo = 0.0, theta = 0.0 }
+expect = "vmax / r0"
+text = "With a perfect shunt and no self-heating the trip current is vmax divided by the nominal resistance."
+
+[shunt_power]
+purpose = "Dissipation in the shunt, P = I^2 R. The shunt rating check needs it at the design and soft-start currents."
+case = "shunt_power"
+compare = "Units W. Compare with the current squared times the resistance."
+omitted = "Nothing."
+
+[shunt_power.sanity]
+set = { i = 2.0, r = 0.5 }
+expect = "2.0"
+text = "2 A through 0.5 ohm dissipates 4 x 0.5 = 2 W."
+
+[vsense_op_max_v]
+purpose = "The shunt voltage at the design current rounded up to 0.1 mV, the v_shunt_across design output."
+case = "vsense_op_max_v"
+compare = "Units V. The result is at or just above the input, within one 0.1 mV step."
+omitted = "Nothing."
+
+[vsense_op_max_v.sanity]
+set = { v_v = 0.06 }
+expect = "0.06"
+text = "0.06 V is already on a 0.1 mV step, so it does not move."
+
+[vsense_max_v]
+purpose = "The self-heated worst sense voltage rounded up to 0.1 mV, the vsense_max configuration. It sets the ADC range check of the sense chain."
+case = "vsense_max_v"
+compare = "Units V. The result is at or just above the input, within one 0.1 mV step."
+omitted = "Nothing; the round(..., 6) inside is a float guard before the ceiling."
+
+[vsense_max_v.sanity]
+set = { v_v = 0.06 }
+expect = "0.06"
+text = "0.06 V is already on a 0.1 mV step, so it does not move."
+
+[rdamp_dc_v]
+purpose = "DC voltage across the damping resistor R2: C1 blocks DC, so only its leakage current flows through R2. The design output v_rdamp_across is checked against the resistor rating."
+case = "rdamp_dc_v"
+compare = "Units V. Compare with the C1 voltage divided by its insulation resistance, times R2, rounded up to 0.1 uV and never below 0.1 uV."
+omitted = "Nothing."
+
+[rdamp_dc_v.sanity]
+set = { v_c1_max_v = 0.0 }
+expect = "1e-7"
+text = "With no voltage on C1 there is no leakage, so the result is the 0.1 uV floor."
+
+[rds8]
+purpose = "Rds(on) at the minimum gate drive of 8.24 V and a junction temperature: the 10 V maximum scaled by the temperature curve and the 8.24 V to 10 V ratio. The soft-start and fault heating need it."
+case = "rds8"
+compare = "Units ohm. ESTIMATE: only the 10 V maximum is a bound; the curve and the ratio are typical. Compare with rds10 x curve x ratio."
+omitted = "The ratio is held inside 25 to 175 degC; outside it the end value is used."
+
+[rds8.sanity]
+set = { tj = 25.0, g25 = 1.0, g175 = 1.0 }
+expect = "rds10"
+text = "At 25 degC with a ratio of 1 the curve is 1, so the result is the 10 V maximum."
+
+[tj_steady]
+purpose = "Junction temperature at a steady current, where the heating depends on the temperature (bisection). It is the starting point for the turn-on and fault heating."
+case = "tj_steady"
+compare = "Units degC. ESTIMATE through rds8. Compare with ambient plus RthJA x I^2 x Rds at that temperature."
+omitted = "Nothing."
+
+[tj_steady.sanity]
+set = { i = 0.0 }
+expect = "ta"
+text = "With no current the junction is at ambient."
+
+[zth_v]
+purpose = "ZthJC step response at time t: log-log between the curve rows, the first row below its first time, the RthJC maximum from 100 ms. The turn-on heating adds one such response per power step."
+case = "zth_v"
+compare = "Units K/W. ESTIMATE from the single-pulse curve rows. Compare with the curve at that time."
+omitted = "Nothing."
+
+[zth_v.sanity]
+set = { t = [0.0] }
+expect = "[0.0]"
+text = "At time zero the step has not started, so the impedance is zero."
+
+[soa_rect]
+purpose = "Drain current allowed by the SOA curve at a drain-source voltage and pulse width: log-log in voltage along each line, then log-log in pulse width between the bracketing lines. The turn-on pass check needs it."
+case = "evaluate"
+compare = "Units A (second element is a plain-words note). ESTIMATE: typical curve rows only, no margin. Compare with the datasheet SOA chart at the same voltage and pulse width."
+omitted = "Nothing."
+
+[soa_rect.inputs.table]
+source = "datasheet: SOA curve rows (typical only), recorded case"
+from = "soa125"
+[soa_rect.inputs.lay]
+source = "datasheet: SOA line layout, recorded case"
+from = "lay125"
+[soa_rect.inputs.vds]
+source = "design choice: drain-source voltage of the case"
+from = "vb"
+[soa_rect.inputs.tp]
+source = "design choice: pulse width of the case, 2 ms, within the curve"
+value = 0.002
+[soa_rect.sanity]
+set = { vds = 1000.0 }
+expect = "(None, \"no line covers VDS\")"
+text = "A voltage above every curve line is outside the curve, so no limit applies."
+
+[ramp_power]
+purpose = "Power and FET current during the turn-on ramp for a constant-current or resistive load, including the current that charges the load capacitance. The heating and SOA checks start from it."
+case = "evaluate"
+compare = "Units W and A (a pair of arrays). Compare the first value with (bus voltage - output voltage) x (load current + C x slew)."
+omitted = "Nothing."
+
+[ramp_power.inputs.t]
+source = "design choice: illustrative sample times in seconds within the ramp, typed here (not a recorded case)"
+value = [0.0, 0.002, 0.005]
+[ramp_power.sanity]
+set = { t = [0.0] }
+expect = "([vb * (i_des + cl * s)], [i_des + cl * s])"
+text = "At time zero the output is at 0 V, so the FET carries the full bus voltage across it."
+
+[run_case]
+purpose = "Peak junction temperature during the ramp and the largest power step, by superposing one ZthJC response per power step and then following the settling current. It decides whether a turn-on at this bus voltage and slew is thermally safe."
+case = "evaluate"
+compare = "Units degC and W. ESTIMATE through ZthJC and Rds. Compare the peak with the base temperature plus the power steps times the impedance, and with tjmax."
+omitted = "The 200-step grids are the function's defaults."
+
+[run_case.sanity]
+set = { i_des = 0.0, cl = 0.0 }
+expect = "(base, 0.0)"
+text = "With no load and no capacitor current there is no power, so the junction stays at the base temperature."
+
+[evaluate]
+purpose = "One turn-on case at a bus voltage and ramp slew: peak Tj, largest power, the equivalent SOA current against the 125 and 25 degC curves, peak current, ramp energy and the pass flags. The largest passing bus voltage is built from these."
+case = "evaluate"
+compare = "A tuple of ten values. Compare the peak Tj with tjmax and ieq with the two SOA limits; the flags are those comparisons."
+omitted = "Nothing."
+
+[evaluate.sanity]
+set = { i_des = 0.0, cl = 0.0 }
+expect = "(base, 0.0, 0.0, 0.0)"
+text = "With no current there is no power, so Tj stays at base and power, equivalent current and energy are zero."
+pick = [0, 1, 2, 6]
+
+[largest_pass]
+purpose = "Largest bus voltage on the grid such that every point from the first up to it passes. It is the turn-on voltage limit of the design."
+case = "largest_pass"
+compare = "Units V (or none if the first point fails). Compare with the grid and the pass flags: the first failure ends it."
+omitted = "Nothing."
+
+[largest_pass.sanity]
+set = { vbs = [1.0, 2.0, 3.0], oks = [true, true, false] }
+expect = "2.0"
+text = "Passing at 1 V and 2 V and failing at 3 V gives 2 V."
+
+[tsc_eq8]
+purpose = "Latch-off delay tSC from DS equation 8, solved for tSC. It sets how long a short circuit is tolerated."
+case = "tsc_eq8"
+compare = "Units s. Compare with the delay equation at the TMR capacitor, resistor and current."
+omitted = "Nothing."
+
+[tsc_eq8.sanity]
+set = { c = 0.0 }
+expect = "0.0"
+text = "With no capacitor there is no delay."
+
+[tsc_ext]
+purpose = "DS equation 8 with the TMR threshold V(TMR_SC) as a variable instead of the printed 1.1 V, so the threshold row range can be applied."
+case = "tsc_ext"
+compare = "Units s. Compare with tsc_eq8 at 1.1 V: a lower threshold gives a shorter delay."
+omitted = "Nothing."
+
+[tsc_ext.sanity]
+set = { v = 0.0 }
+expect = "0.0"
+text = "A zero threshold is reached immediately, so the delay is zero."
+
+[tj_fault_end]
+purpose = "Junction temperature at the end of a fault, where the heating depends on the temperature (damped fixed point). It feeds the fault current limit."
+case = "tj_fault_end"
+compare = "Units degC. ESTIMATE; the FET is assumed fully enhanced. Compare with tj0 plus I^2 x Z x Rds at that temperature."
+omitted = "Nothing."
+
+[tj_fault_end.sanity]
+set = { i = 0.0 }
+expect = "tj0"
+text = "With no fault current there is no extra heating, so the end temperature is the start temperature."
+
+[i_fault_limit]
+purpose = "Fault current at which the end-of-fault junction temperature reaches the maximum, by bisection. It is the largest fault the FET survives."
+case = "i_fault_limit"
+compare = "Units A. Compare by running tj_fault_end at the result: it should equal tjmax."
+omitted = "The search runs between 0 and 5000 A."
+
+[i_fault_limit.sanity]
+set = { z = 0.0 }
+expect = "5000.0"
+text = "With no thermal impedance the temperature never rises, so the limit is the top of the search range."
+
+[e_aval]
+purpose = "Ideal-clamp avalanche energy at turn-off: the energy stored in the loop inductance, raised by the clamp factor V(BR) / (V(BR) - VBUS). The design checks it against the FET rating."
+case = "e_aval"
+compare = "Units J. Compare with 0.5 L I^2 times the clamp factor; capacitor energy is excluded."
+omitted = "The energy stored in the load and supply capacitance is excluded."
+
+[e_aval.sanity]
+set = { vb = 0.0 }
+expect = "0.5 * l * i * i"
+text = "With the bus at 0 V the clamp factor is 1 and only the inductor energy remains."
+
+[slew_rate]
+purpose = "Gate ramp slew rate of the output, DS equation 3 solved for the slew rate. It sets the inrush current and the ramp time."
+case = "slew_rate"
+compare = "Units V/s. Compare with 0.63 x V(BST-SRC) / (R1 x C1)."
+omitted = "Nothing."
+
+[slew_rate.sanity]
+set = { vbst = 1.0, r1 = 1.0, c1 = 1.0 }
+expect = "0.63"
+text = "With 1 V, 1 ohm and 1 F the slew rate is the 0.63 factor."
+
+[nodes]
+purpose = "Node voltages of the EN/UVLO and OV resistor ladder at a bus voltage with the pin leakages (KCL). The trip thresholds are found from it."
+case = "windows"
+compare = "Units V (EN/UVLO, then OV). Compare with the plain divider values when the leakages are zero."
+omitted = "Nothing."
+
+[nodes.inputs.vin]
+source = "design choice: bus voltage of the case, 40 V (params.json), typed here"
+value = 40.0
+[nodes.inputs.iu]
+source = "datasheet row through the analysis, see the equation's cite: EN/UVLO pin leakage row"
+from = "i_en"
+[nodes.inputs.io]
+source = "datasheet row through the analysis, see the equation's cite: OV pin leakage row"
+from = "i_ov"
+[nodes.sanity]
+set = { r1 = 1.0, r2 = 1.0, r3 = 1.0, vin = 3.0, iu = 0.0, io = 0.0 }
+expect = "(2.0, 1.0)"
+text = "Three equal resistors from 3 V to ground put 2 V on the first node and 1 V on the second."
+
+[trip_vin]
+purpose = "Bus voltage at which the EN/UVLO or OV node reaches a threshold, for a given ladder and leakages. The node voltages are linear in the bus voltage, so two evaluations fix it."
+case = "windows"
+compare = "Units V. Compare with the threshold times the divider ratio when the leakages are zero."
+omitted = "Nothing."
+
+[trip_vin.inputs.vth]
+source = "design choice: illustrative threshold in volts, typed here (not a recorded case)"
+value = 1.17
+[trip_vin.inputs.node]
+source = "design choice: EN/UVLO node, typed here"
+value = "u"
+[trip_vin.inputs.r]
+source = "design choice: ladder resistors, typed here to match the recorded windows case: 98802, 30100, 51100 ohm"
+value = [98802.0, 30100.0, 51100.0]
+[trip_vin.inputs.iu]
+source = "datasheet row through the analysis, see the equation's cite: EN/UVLO pin leakage row"
+from = "i_en"
+[trip_vin.inputs.io]
+source = "datasheet row through the analysis, see the equation's cite: OV pin leakage row"
+from = "i_ov"
+[trip_vin.sanity]
+set = { vth = 2.0, node = "u", r = [1.0, 1.0, 1.0], iu = 0.0, io = 0.0 }
+expect = "3.0"
+text = "With three equal resistors the first node is two thirds of the bus, so 2 V there needs a 3 V bus."
+
+[windows]
+purpose = "Minimum and maximum of the four trip voltages (UVLO rising and falling, OV rising and falling) over resistor factors, pin leakage signs and threshold rows. It tells whether the window is wide enough for the bus range."
+case = "windows"
+compare = "Units V, four (min, max) pairs. Compare with the bus range and with the nominal divider values."
+omitted = "Nothing."
+
+[windows.sanity]
+set = { r1 = 1.0, r2 = 1.0, r3 = 1.0, f_lo = 1.0, f_hi = 1.0, i_en = 0.0, i_ov = 0.0, uvr = [2.0, 2.0], uvf = [2.0, 2.0], ovr = [1.0, 1.0], ovf = [1.0, 1.0] }
+expect = "((3.0, 3.0), (3.0, 3.0), (3.0, 3.0), (3.0, 3.0))"
+text = "With equal resistors, no tolerance and no leakage every threshold maps to one bus voltage, 3 V."
+
+[pin_voltages]
+purpose = "EN/UVLO and OV node voltages and the top-resistor dissipation at a bus voltage, over all corners and leakage signs. The pin ratings and the resistor power rating are checked against them."
+case = "pin_voltages"
+compare = "Units V, V, W, V. Compare with the divider values at the bus voltage."
+omitted = "Nothing."
+
+[pin_voltages.sanity]
+set = { rf_lo = 1.0, rf_hi = 1.0, i_en = 0.0, i_ov = 0.0, r_div = [1.0, 1.0, 1.0], vbus = 3.0 }
+expect = "((2.0, 2.0), (1.0, 1.0), 1.0, 1.0)"
+text = "Three equal 1 ohm resistors on 3 V give 2 V and 1 V on the nodes, and 1 V across the top resistor, so 1 W."
+
+[cap_factors]
+purpose = "Low and high capacitance factors of a catalog capacitor over the ambient range: tolerance times temperature. The soft-start and timer values are checked at both ends."
+case = "cap_factors"
+compare = "Unitless factors around 1. Compare with 1 + tolerance, and for C0G with the coefficient over the temperature span."
+omitted = "Aging and DC bias are not included."
+
+[cap_factors.sanity]
+set = { tol_min = 0.0, tol_max = 0.0, tc_min = 0.0, tc_max = 0.0, d_min = 0.0, d_max = 0.0 }
+expect = "(1.0, 1.0)"
+text = "With no tolerance, no temperature coefficient and no drift the factors are both 1."
+
+[vgs_range_v]
+purpose = "V(G) - V(S) range of the FET: the pull-down holds the gate at the source, and the upper end is the highest charge-pump row. The gate-source rating check needs it."
+case = "vgs_range_v"
+compare = "Units V (low, high). The low end is 0 V; compare the high end with the three datasheet rows."
+omitted = "The turn-off transient is not included."
+
+[vgs_range_v.sanity]
+set = { v_off_max = 1.0, v_on_max = 2.0, v_bst_max = 3.0 }
+expect = "(0.0, 3.0)"
+text = "The upper end is the largest of the three rows, here 3 V."
+
+[cs_pair_range_v]
+purpose = "CS+ to CS- range: the fault current in both directions times the highest shunt resistance. The pin differential rating check needs it."
+case = "cs_pair_range_v"
+compare = "Units V (negative, positive). Compare with I x R at the fault current."
+omitted = "Nothing."
+
+[cs_pair_range_v.sanity]
+set = { i_fault = 2.0, r_fault = 0.5 }
+expect = "(-1.0, 1.0)"
+text = "2 A through 0.5 ohm is 1 V in each direction."
+
+[vds_range_v]
+purpose = "V(D) - V(S) range in operation: the body-diode drop in reverse up to the bus maximum with the output at 0 V. The drain-source rating check needs it."
+case = "vds_range_v"
+compare = "Units V (low, high). Compare with minus the diode drop row and the bus maximum."
+omitted = "The turn-off avalanche transient is excluded."
+
+[vds_range_v.sanity]
+set = { vsd_max = 1.2, vbus_hi = 40.0 }
+expect = "(-1.2, 40.0)"
+text = "The range runs from minus the body-diode drop to the bus maximum."

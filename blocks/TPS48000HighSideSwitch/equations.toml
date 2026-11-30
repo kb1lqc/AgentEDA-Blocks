@@ -48,13 +48,12 @@ result = { tex = 'R_\mathrm{lo}', meaning = "lowest shunt resistance at the elem
 [equation.sh_elem]
 title = "Shunt element temperature, self-heated (fixed point with the block's resistance model)"
 kind = "derived"
-extends = "eq.shunt_selfheating.fixed_point_rise"
 latex = [
   'x = \mathrm{fixed\_point\_rise}\bigl(I,\ \Theta,\ T_a,\ R_\mathrm{side}(T),\ \delta,\ k_\mathrm{max}\bigr),\qquad \delta = 10^{-9}\,\mathrm{degC},\ k_\mathrm{max} = 400',
   'R_\mathrm{side} = R_\mathrm{hi} \text{ (side = hi)},\qquad R_\mathrm{side} = R_\mathrm{lo} \text{ (otherwise)}',
   'T_\mathrm{el} = T_a + x',
 ]
-cite = "not a datasheet equation; extends fixed_point_rise. Changed terms: the resistance model is this block's r_hi or r_lo, the stop and cap are this block's constants, a rise that has not converged at the cap is used as it stands (no error, no residual check), and the result is the element temperature T_a + x. Theta is an ESTIMATE from the WSK2512-LOW derating curve (DS p.3), supplied by the caller"
+cite = "not a datasheet equation; the shared fixed_point_rise iteration with this block's terms: the resistance model is this block's r_hi or r_lo, the stop and cap are this block's constants, a rise that has not converged at the cap is used as it stands (no error, no residual check), and the result is the element temperature T_a + x. Theta is an ESTIMATE from the WSK2512-LOW derating curve (DS p.3), supplied by the caller"
 note = "ESTIMATE: the datasheet gives no thermal resistance or element temperature."
 reuse_search = "find: self-heating rise element temperature theta fixed point shunt; found eq.shunt_selfheating.fixed_point_rise (called, not copied) and eq.shunt_selfheating.rise (INA229 resistance model r_bound, residual check: different model and behaviour, not reused). Resistance model: this module's r_hi, r_lo."
 
@@ -438,11 +437,10 @@ t_probe = { value = 1.0, unit = "s", basis = "tSC at which the library ctmr_latc
 [equation.tsc_ext]
 title = "Latch-off delay with the TMR threshold V(TMR_SC) as a variable"
 kind = "derived"
-extends = "TPS48000HighSideSwitch.tsc_eq8"
 latex = [
   't_\mathrm{SC} = C\,R\,\ln\!\Bigl(\frac{1}{1 - V\,/\,(R\,I)}\Bigr)',
 ]
-cite = "not a datasheet equation; extends tsc_eq8. Changed term: the TMR threshold V(TMR_SC) (DS p.7 row, 0.87 to 1.26 V) replaces the printed 1.1 V of DS eq. 8"
+cite = "not a datasheet equation; DS eq. 8 (tsc_eq8) with one term changed: the TMR threshold V(TMR_SC) (DS p.7 row, 0.87 to 1.26 V) replaces the printed 1.1 V of DS eq. 8"
 reuse_search = "find: latch-off delay timer threshold tsc; found TPS48000HighSideSwitch.tsc_eq8 (the same equation at the printed 1.1 V): extended, not copied."
 
 [equation.tsc_ext.symbols]

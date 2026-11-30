@@ -158,7 +158,12 @@ sanity test; "What to compare". Formula, symbol table, cite, source, `calls` and
   result), `[inputs.<arg>]` (a `source` for every parameter) and `[sanity]` (`set` overrides, `expect` expression over
   the inputs, `text`). `check` builds every card and marks a function `FIX_FIRST` (no tick box) when an input has no
   source, a step has no comment, the budget does not add up, or the sanity test does not give its expected value.
-- An equation with no sidecar entry keeps the plain card.
+- `[_inputs.<arg>]` gives a block-wide `source` for an argument name, so a card needs a per-input table only to
+  override it (`from`, `row`, `value`). `pick = [0, 2]` in `[sanity]` compares only those elements of a tuple result;
+  sequences and arrays compare element by element.
+- **Default for every block.** `new-block` writes a `worked.toml` header; once the file exists, `check` requires a card
+  for every public equation of the block (`FIX_FIRST`, no tick box, otherwise). A block with no `worked.toml` keeps the
+  plain card; do not leave a block there.
 
 ## Run it (`python3 tools/equations.py review [<Block>]`)
 A person runs it in their own terminal (Python 3.12, `gh` logged in); it is refused when `CLAUDECODE` is set (agents

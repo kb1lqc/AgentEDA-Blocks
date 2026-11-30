@@ -170,8 +170,37 @@ class Review(unittest.TestCase):
             self.assertEqual(eq_review.run_review(SimpleNamespace(), "B"), 1)
 
 
+class Defaults(unittest.TestCase):
+    def test_new_block_scaffolds_a_worked_sidecar_of_comments_only(self):
+        import tempfile
+        spec_ = importlib.util.spec_from_file_location("equations_cli_d", HERE / "tools" / "equations.py")
+        eqt = importlib.util.module_from_spec(spec_)
+        sys.modules["equations_cli_d"] = eqt
+        spec_.loader.exec_module(eqt)
+        with tempfile.TemporaryDirectory() as t:
+            rc, msg = eqt.new_block(t, "Blk")
+            text = (Path(t) / "blocks/Blk/worked.toml").read_text()
+        self.assertEqual(rc, 0)
+        self.assertIn("worked.toml", msg)
+        self.assertTrue(all(ln.startswith("#") for ln in text.splitlines()))
+        self.assertIn("requires one [<fn>] card for every public equation", text)
+
+    def test_sequences_compare_elementwise_and_numbers_show_short(self):
+        self.assertTrue(W.close((1.0, [2.0, None]), [1.0, (2.0, None)]))
+        self.assertFalse(W.close((1.0, 2.0), (1.0, 2.1)))
+        self.assertEqual(W.num([1.0, 2.0, 3.0, 4.0, 5.0]), "(1, 2, 3, 4, ... 5 items)")
+
+    def test_shared_input_source_label_is_the_default(self):
+        sp = spec()
+        sp["inputs"] = {}
+        args, problems = W.resolve_inputs(sp, ["i", "r"], CASE, None, {"i": {"source": "s1"}, "r": {"source": "s2"}})
+        self.assertEqual((problems, args), ([], {"i": 6.0, "r": 0.01}))
+        _, problems = W.resolve_inputs(sp, ["i"], CASE, None, {})
+        self.assertTrue(any("no source" in p for p in problems))
+
+
 class RealBlock(unittest.TestCase):
-    def test_every_ina229_equation_has_a_reproducing_card(self):
+    def test_every_block_equation_has_a_reproducing_card(self):
         spec_ = importlib.util.spec_from_file_location("equations_cli_w", HERE / "tools" / "equations.py")
         eqt = importlib.util.module_from_spec(spec_)
         sys.modules["equations_cli_w"] = eqt
@@ -181,8 +210,8 @@ class RealBlock(unittest.TestCase):
             repo = eqt.Repo(HERE)
         except (eqt.LibraryMissing, SystemExit) as e:
             self.skipTest(str(e))
-        own = [e for e in repo.own if repo.home[e.id] == ("block", "INA229HighSideMonitor")]
-        self.assertGreaterEqual(len(own), 9)
+        own = [e for e in repo.own if repo.home[e.id][0] == "block"]
+        self.assertGreaterEqual(len(own), 40)
         self.assertEqual(sorted(e.id for e in own if e.id not in repo.worked), [])
         for eq in own:
             self.assertNotIn("extends", eq.record)
