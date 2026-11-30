@@ -1,6 +1,6 @@
 # Equations: one source, reused, reviewed
 
-Status: DRAFT 2026-11-28, not implemented. Replaces the earlier `calc-review.md` draft. Spans two repos: the library
+Status: implemented (`tools/equations.py`); `new`, `lint`, `dossier` and `probe` need a library release with them. Replaces the earlier `calc-review.md` draft. Spans two repos: the library
 (`AgentEDA-Parts`, pinned here at `ZL_VERSION`) and this one. The "Parts side" section is to move into the library's
 `docs/spec/` first (its rule: spec, then data, then `lib/` with tests).
 

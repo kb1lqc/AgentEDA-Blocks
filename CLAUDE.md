@@ -1,4 +1,4 @@
-# circuit-blocks: agent rules
+# AgentEDA-Blocks: agent rules
 
 Reusable circuit blocks in Zener (`pcb` 0.4.x); components from `github.com/kb1lqc/zener-library`. Correctness beats speed; never guess a number. I review every diff; do not commit unless I ask. No PCB layout until I say layout has started.
 
