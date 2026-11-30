@@ -1,4 +1,4 @@
-# Contributing to circuit-blocks
+# Contributing to AgentEDA-Blocks
 
 ## What a block is
 
@@ -8,15 +8,15 @@
 
 ## Setup
 
-What you need: the same tools as the component library (Python 3.11+ with matplotlib, poppler, pcb 0.4.x, GitHub
+What you need: the same tools as the component library (Python 3.12 with matplotlib, poppler, pcb 0.4.x, GitHub
 CLI signed in), plus KiCad 10 for the schematic steps.
 
 Put the two repos side by side in one folder:
 
 ```sh
-git clone https://github.com/kb1lqc/circuit-blocks.git
-git clone --branch v0.6.0 https://github.com/kb1lqc/zener-library.git zener-library   # version: ZL_VERSION in analysis/_zl.py
-git -C circuit-blocks config core.hooksPath tools/git
+git clone https://github.com/kb1lqc/AgentEDA-Blocks.git
+git clone --branch <ZL_VERSION> https://github.com/kb1lqc/zener-library.git zener-library   # tag: ZL_VERSION in analysis/_zl.py
+git -C AgentEDA-Blocks config core.hooksPath tools/git
 ```
 
 - The library checkout must be a clean, tagged release. The version is in `analysis/_zl.py` as `ZL_VERSION`.
@@ -44,7 +44,7 @@ Work on a branch. Do not push to `main`.
    - `pcb.toml`: its library dependencies. Add them with `pcb add`, never by hand.
    - `analysis.py`: the worst-case analysis
    - `topology.toml`: what the analysis assumes about the circuit, and where its design values come from. Start it
-     with `python3 tools/bind.py --init <Block>` once the bench builds (README "How binding works")
+     with `python3 tools/bind.py --init <Block>` once the bench builds (`docs/spec/blocks.md` "Binding")
    - `spec.md`: the spec from step 1
    Ports and naming: the standard table in `docs/spec/blocks.md`.
 4. **Write the bench board** `benches/<Block>/`: `bench.zen`, `params.json` (analysis-only inputs, each with a basis);
@@ -56,24 +56,25 @@ Work on a branch. Do not push to `main`.
    ```
 
    Expected: no errors and no warnings.
-6. **Run the analysis.** This regenerates the bench report in `benches/<Block>/docs/`.
+6. **Write the equations first.** `python3 tools/equations.py new-block <Block>`, then every reported calculation is a
+   registered equation (function plus record) that `analysis.py` calls; see `docs/briefs/equations-block.md`.
+   Never write a `verified` value: stamps are a person's, in a separate review PR.
+7. **Run the analysis.** This regenerates the bench report in `benches/<Block>/docs/`.
 
    ```sh
    python3 blocks/<Block>/analysis.py
    ```
 
    Every requirement in the report needs a margin. A margin is the room left between the worst case and the limit.
-7. **Update the schematic notes and PDF** (the bench reference sheet: the arranged KiCad schematic of the bench board,
+8. **Update the schematic notes and PDF** (the bench reference sheet: the arranged KiCad schematic of the bench board,
    kept in sync with the `.zen`). Run each command on its own:
 
    ```sh
    python3 tools/schematic/update_notes.py benches/<Block>
-   python3 tools/schematic/update_notes.py benches/<Block>
+   python3 tools/schematic/update_notes.py benches/<Block>   # second run must change nothing
    tools/schematic/export_pdf.sh benches/<Block>
    tools/schematic/check_sync.sh
    ```
-
-   Run `update_notes.py` twice. The second run must change nothing.
 
    `export_pdf.sh` looks for `kicad-cli` at `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli` (macOS). On another
    system, set `KICAD_CLI=<path to kicad-cli>` first.
@@ -81,7 +82,7 @@ Work on a branch. Do not push to `main`.
    Expected from `check_sync.sh`: a line `RESULT: IN SYNC - ...`. If it does not print that, the schematic and the `.zen`
    differ. Fix the `.zen` file, or regenerate the schematic, and run the check again.
    Commit only when `check_sync.sh` prints `IN SYNC`. The pre-commit hook enforces this. Never skip it with `--no-verify`.
-8. **Run the full check.**
+9. **Run the full check.**
 
    ```sh
    python3 tools/verify.py [<bench>]
@@ -90,7 +91,7 @@ Work on a branch. Do not push to `main`.
    Expected: one line that starts with `PASS`. If it fails, it prints the first 5 problems and a log path.
    For the schematic gates (the checks that the schematic builds, its netlist matches and it is in sync), run
    `python3 tools/verify.py --schematic benches/<Block>`.
-9. **Open a pull request.** CI runs the same checks (see below). Name every item marked `UNVERIFIED` and every waiver
+10. **Open a pull request.** Run `python3 tools/preflight.py` first. CI runs the same checks (see below). Name every item marked `UNVERIFIED` and every waiver
    (an accepted exception, with its reason) in the PR text.
 
 Releases (version tags and `pcb publish`) are done by the maintainer. See `docs/spec/blocks.md`, "Versioning". Ask the
@@ -111,7 +112,8 @@ How to get rows verified: the rows are checked in the library repo. Read the lib
 parameters (the human check)":
 https://github.com/kb1lqc/zener-library/blob/main/CONTRIBUTING.md#verify-parameters-the-human-check
 
-Rows are checked and stamped only by a person, in the library repo. Agents never stamp.
+Rows are checked and stamped only by a person, in the library repo. Agents never stamp. Equations are reviewed here:
+`python3 tools/equations.py page --out-dir <dir> <Block>`, then `stamp <id>` (README "Verify and review").
 
 The quick way: in your library working copy, run `python3 tools/review.py --block <Block>` (for example
 `--block INA229HighSideMonitor`; add `--blocks-repo <path to this repo>` if it is not next to the library). It reads
