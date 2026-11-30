@@ -6,9 +6,10 @@ Usage (repo root; `--root R` and `--zl DIR` go before the command):
   python3 tools/equations.py find <terms...>             closest records of this repo and the library (run before writing one)
   python3 tools/equations.py index [--out FILE]          write docs/EQUATIONS.md (generated, never hand-edited)
   python3 tools/equations.py page [<Block> ...] --out-dir DIR   review page DIR/<Block>.html + .md (writes only those)
+  python3 tools/equations.py review [<Block>] [--dry-run] [--no-browser]   local page with tick boxes and one button: stamp branch, verify, PR (a PERSON runs it)
   python3 tools/equations.py stamp [--who LOGIN] <id | prefix:fn> ...   a PERSON writes `verified` (never an agent)
   python3 tools/equations.py inline [<Block>] [--update]  inline-arithmetic count vs blocks/<Block>/inline-baseline.toml; lists the first 20 lines
-  python3 tools/equations.py new-block <Block>           scaffold blocks/<Block>/{equations.py,equations.toml,inline-baseline.toml}
+  python3 tools/equations.py new-block <Block>           scaffold blocks/<Block>/{equations.py,equations.toml,worked.toml,inline-baseline.toml}
   python3 tools/equations.py new <id> [--home topic:<name>|block:<Block>]   TODO record for a function already written (needs a library release)
   python3 tools/equations.py lint [<Block> | <id>]       record quality lint (needs a library release)
   python3 tools/equations.py dossier [<Block> | <id>] [--out FILE]   per-equation reviewer dossier (needs a library release)
@@ -38,6 +39,9 @@ from collections import namedtuple
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import eq_worked  # noqa: E402  (worked-calculation cards: docs/spec/equations.md, "Worked cards")
+
 SHOWN = 5
 MIN_NODES = 8        # a function body smaller than this many AST nodes is too small to call a copy
 RTOL = 1e-9
@@ -294,6 +298,10 @@ public equation of this module and need no record. One result per function. Run 
 before writing a function; add its record with `python3 tools/equations.py new {block}.<fn>`. Library part equations are
 loaded by path from the library's calc.py and called, never copied.
 
+Write each body the way an engineer writes it on paper: the physical relation first, then the small corrections in the
+order they happen; one named step per line, `name = expr  # plain words [unit]` (the comment is the step's purpose on the
+review card); no `extends` chains; cut zero or negligible terms and say so in worked.toml. Add its card to worked.toml.
+
 Load this module from blocks/{block}/analysis.py by path under a unique module name; a bare `import equations` resolves to
 another block's module:
 
@@ -305,6 +313,23 @@ another block's module:
 
 import math  # noqa: F401
 '''
+NEW_BLOCK_WORKED = (
+    "# Worked-calculation cards of blocks/{block} (docs/spec/equations.md, \"Worked cards\"). Display only, not hashed. Once this\n"
+    "# file exists, `check` requires one [<fn>] card for every public equation of the block. Write each function body as\n"
+    "# one named step per line, `name = expr  # plain words [unit]`, the physical relation first.\n"
+    "#\n"
+    "# [_inputs.<arg>]            block-wide source label of an argument name, used by every card that has the argument\n"
+    "# source = \"design choice: ... | datasheet: <part> row <key>, p.N | equation <id>\"\n"
+    "#\n"
+    "# [<fn>]\n"
+    "# purpose = \"one sentence: what it calculates and why the design needs it\"\n"
+    "# case    = \"<name of a recorded case: id {block}.<name>>\"     # its same-named arguments are the inputs\n"
+    "# compare = \"units, sign, the one or two cited numbers that drive the result\"\n"
+    "# omitted = \"terms cut because they are zero or negligible here\"\n"
+    "# budget  = [\"step\", ...]                                      # optional: steps that add up to the result\n"
+    "# [<fn>.inputs.<arg>]        only to override: source, from (case arg), row (library row), value (typed, labelled)\n"
+    "# [<fn>.sanity]\n"
+    "# set = {{ arg = 0.0 }}  ;  expect = \"python expression over the inputs\"  ;  text = \"what a person can verify by hand\"\n")
 NEW_BLOCK_TOML = (
     "# Records of blocks/{block}/equations.py (docs/spec/equations.md). One [equation.<fn>] per public function; add each\n"
     "# with `python3 tools/equations.py new {block}.<fn>`. `verified` is written only by `tools/equations.py stamp`, run by a person.\n"
@@ -312,12 +337,13 @@ NEW_BLOCK_TOML = (
 
 
 def new_block(root, block):
-    """Scaffold blocks/<Block>/equations.py, equations.toml and inline-baseline.toml; (rc, message). Writes nothing when a file exists."""
+    """Scaffold blocks/<Block>/equations.py, equations.toml, worked.toml and inline-baseline.toml; (rc, message). Writes nothing when a file exists."""
     if not BLOCK_NAME.match(block):
         return 2, f"bad block name '{block}'"
     d = Path(root) / "blocks" / block
     files = {"equations.py": NEW_BLOCK_PY.format(block=block, mod=block.lower()),
              "equations.toml": NEW_BLOCK_TOML.format(block=block),
+             "worked.toml": NEW_BLOCK_WORKED.format(block=block),
              BASELINE: "count = 0\n"}
     exist = [n for n in files if (d / n).exists()]
     if exist:
@@ -342,6 +368,7 @@ class Repo:
         self.home = {}                 # id -> ("topic", stem) | ("block", name) | ("library", part)
         self.findings = []             # Finding(subject, message) not tied to one equation
         self.case_eval = {}            # block -> [evaluated case dict]
+        self.worked = {}               # equation id -> worked-card model (eq_worked.model), from blocks/<Block>/worked.toml
         self.account, self.values = {}, {}
         self.not_migrated = []
         self.exempt = {}               # block -> [{"key", "reason"}] declared `[[not_equation]]` exemptions
@@ -409,6 +436,7 @@ class Repo:
             seen[eq.id] = eq.toml.name
         self.by_id = {e.id: e for e in self.own + self.lib}
         self.check_cases(benches)
+        self.check_worked()
         self.check_copies()
         self.check_inline()
         self.check_pin()
@@ -500,6 +528,47 @@ class Repo:
         if path not in self._mods:
             self._mods[path] = _exec_module(path)
         return getattr(self._mods[path], eq.fn)
+
+    def check_worked(self):
+        """blocks/<Block>/worked.toml (display only): build each worked card by running the function on its case, so a card
+        whose inputs, steps, budget or sanity test do not reproduce is FIX_FIRST and has no tick box."""
+        def load_part(name):
+            self.get_eqlib_path()
+            from lib import load
+            return load(name)
+        for kind, block, prefix, toml, py in self.own_modules():
+            if kind != "block":
+                continue
+            specs, problems = eq_worked.load_sidecar(self.root / "blocks" / block / "worked.toml")
+            self.findings += [Finding(block, p) for p in problems]
+            by_fn = {e.fn: e for e in self.own if self.home.get(e.id) == ("block", block)}
+            defaults = specs.pop("_inputs", {})
+            for fn in sorted(set(specs) - set(by_fn)):
+                self.findings.append(Finding(block, f"worked.toml: [{fn}] is not an equation of this block"))
+            has_sidecar = (self.root / "blocks" / block / "worked.toml").is_file()
+            for fn, eq in sorted(by_fn.items()):  # a block with a worked.toml needs a card for every equation
+                if has_sidecar and fn not in specs and eq.state != "UNKNOWN":
+                    self._fail(eq, "worked.toml: no [" + fn + "] card (purpose, case, compare, inputs, sanity)")
+            for fn, spec in sorted(specs.items()):
+                eq = by_fn.get(fn)
+                if eq is None or not eq.src or eq.state == "UNKNOWN":
+                    continue
+                case = next((c for c in self.case_eval.get(block, []) if c["id"] == f"{block}.{spec.get('case')}"), None)
+                if spec.get("case") and case is None:
+                    self._fail(eq, f"worked.toml: no recorded case '{block}.{spec['case']}'")
+                    continue
+                try:
+                    m, probs = eq_worked.model(eq, self._fn(eq), spec, case["args"] if case else None, load_part, defaults)
+                except Exception as e:  # a card that cannot be built is a finding, never a crash
+                    m, probs = None, [f"{type(e).__name__}: {e}"]
+                for pr in probs:
+                    self._fail(eq, f"worked.toml: {pr}")
+                if m is not None and not probs:
+                    self.worked[eq.id] = m
+
+    @staticmethod
+    def get_eqlib_path():
+        get_eqlib()  # puts the library checkout on sys.path
 
     def _fail(self, eq, msg):
         eq.errors.append(msg)
@@ -867,6 +936,20 @@ class Repo:
             card = card[:rows[0].start()] + new + card[rows[-1].end():]
         return SYM_CELL.sub(lambda m: f'<tr><td><span class="sym" title="{m.group(1)}"><code>{m.group(1)}</code></span></td>{m.group(2)}', card)
 
+    TICK_LABEL = re.compile(r'<label><input type="checkbox" class="tick".*?</label>', re.S)
+    HEAD = re.compile(r'\A(<h2>.*?</h2>\s*<div class="mut">.*?</div>)', re.S)
+
+    def card_with_worked(self, eq, card, cases):
+        """A card with a worked calculation: title, worked part, tick box, then everything else folded under Details."""
+        m = self.worked.get(eq.id)
+        head = self.HEAD.match(card)
+        if m is None or head is None:
+            return card + cases
+        tick = self.TICK_LABEL.search(card)
+        rest = self.TICK_LABEL.sub("", card[head.end():])
+        return (head.group(1) + "\n" + eq_worked.worked_html(m) + "\n" + (tick.group(0) if tick else "")
+                + "\n<details><summary>Details: formula, symbols, cite, source, calls, cases</summary>\n" + rest + cases + "</details>")
+
     def page_html(self, title, block):
         e = self.eqlib
         own, libs = self.selection(block) if block else (self.own, [x for x in self.lib if x.id in self.used_by()])
@@ -874,7 +957,7 @@ class Repo:
         h = html.escape
         body = []
         for eq in e.order_cards(own):
-            card = self.decorate(eq, e.card_html(eq, by_id=by_id)) + self.cases_html(eq, block)
+            card = self.card_with_worked(eq, self.decorate(eq, e.card_html(eq, by_id=by_id)), self.cases_html(eq, block))
             if eq.state == "HUMAN_VERIFIED":
                 body.append(f"<details><summary>{h(eq.record.get('title', eq.fn))} <code>{h(eq.id)}</code> HUMAN_VERIFIED"
                             f"</summary>{card}</details>")
@@ -945,12 +1028,19 @@ class Repo:
             body = self._sym_order(eq, list(lines)) if eq else list(lines)
             while body and not body[-1].strip():
                 body.pop()
+            m = self.worked.get(eq.id) if eq else None
+            if m:  # worked part first, then the formula, symbols, cite and source folded under Details
+                at = next((i for i, x in enumerate(body) if x.strip()), 0) + 1
+                body = body[:at] + [""] + eq_worked.worked_markdown(m) + ["<details><summary>Details: formula, symbols, cite, "
+                                                                           "source, calls, cases</summary>", ""] + body[at:] + [""]
             out += [("#" + first) if demote else first] + body + [""]
             for n, st, src in (getattr(eq, "private_src", []) if eq else []):
                 out += [f"Private helper `{n}` (`{eq.py.name}:{st}-{st + len(src.splitlines()) - 1}`, hashed into this equation):", "",
                         "```python", src, "```", ""]
             if eq:
                 out += self.cases_markdown(eq, block)
+            if m:
+                out += ["</details>", ""]
         return out
 
     def page_markdown(self, title, block):
@@ -1251,6 +1341,22 @@ def cmd_stamp(a):
     return 0
 
 
+def cmd_review(a):
+    """Serve the review page on 127.0.0.1 with the one stamp button (tools/eq_review.py); a person runs it."""
+    import eq_review
+    if os.environ.get("CLAUDECODE") and not a.dry_run:
+        print(eq_review.AGENT)
+        return 1
+    repo = Repo(a.root, a.zl)
+    if not repo.eqlib:
+        print("FAIL " + "; ".join(f.message for f in repo.findings))
+        return 1
+    if a.block and a.block not in {n for k, n, *_ in repo.own_modules() if k == "block"}:
+        print(f"refused: no block named {a.block}")
+        return 1
+    return eq_review.run_review(repo, a.block, a.dry_run, a.no_browser)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--root", type=Path, default=ROOT)
@@ -1265,6 +1371,10 @@ def main(argv=None):
     s = sub.add_parser("page")
     s.add_argument("blocks", nargs="*")
     s.add_argument("--out-dir", required=True)
+    s = sub.add_parser("review")
+    s.add_argument("block", nargs="?")
+    s.add_argument("--dry-run", action="store_true", help="show the git, gh and stamp commands, run none")
+    s.add_argument("--no-browser", action="store_true", help="print the page URL instead of opening a browser")
     s = sub.add_parser("stamp")
     s.add_argument("--who")
     s.add_argument("refs", nargs="+")
@@ -1290,7 +1400,7 @@ def main(argv=None):
     sys.dont_write_bytecode = True
     try:
         return {"check": cmd_check, "find": cmd_find, "index": cmd_index, "page": cmd_page, "stamp": cmd_stamp,
-                "inline": cmd_inline, "new-block": cmd_new_block, "new": cmd_new, "lint": cmd_lint, "dossier": cmd_dossier,
+                "inline": cmd_inline, "review": cmd_review, "new-block": cmd_new_block, "new": cmd_new, "lint": cmd_lint, "dossier": cmd_dossier,
                 "probe": cmd_probe}[a.cmd](a)
     except (LibraryMissing, ImportError) as e:
         print(f"FAIL equations: {e}")

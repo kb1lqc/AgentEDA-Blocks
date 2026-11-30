@@ -16,7 +16,7 @@ Pointers: layout, ports, versioning, reuse `docs/spec/blocks.md`; report format 
 
 ## Equations
 - Equations first, for every block: a reported calculation is a registered equation (pure function in `blocks/<Block>/equations.py` or `equations/<topic>.py` plus its record) called by `analysis.py`, or a declared `[[not_equation]]` selection. No new inline arithmetic: `inline-baseline.toml` is a ratchet.
-- Commands (`python3 tools/equations.py`): `new-block <Block>`, `find`, `new <id>`, `lint`, `check`, `dossier`, `probe <id> k=v`, `inline <Block> [--update]`, `index`, `page`. `new`, `lint`, `dossier`, `probe` need a library release with them (the command prints one line and exits 2 until `ZL_VERSION` has it).
+- Commands (`python3 tools/equations.py`): `new-block <Block>`, `find`, `new <id>`, `lint`, `check`, `dossier`, `probe <id> k=v`, `inline <Block> [--update]`, `index`, `page`, `review <Block>` (a person's stamp page and PR button; refused under `CLAUDECODE`). Worked cards: `blocks/<Block>/worked.toml`, body steps `name = expr  # words [unit]` (`docs/spec/equations.md`, "Worked cards"). `new`, `lint`, `dossier`, `probe` need a library release with them (the command prints one line and exits 2 until `ZL_VERSION` has it).
 - Agents never stamp. Stamps are human, on Python 3.12, in a separate review PR; never write a `verified` value.
 - Procedure and gates: `docs/briefs/equations-block.md`; contract: `docs/spec/equations.md`; library side: its `docs/briefs/equations.md` (in the library release that has it).
 
