@@ -1,0 +1,325 @@
+# Worked-calculation cards of the INA229HighSideMonitor equations (docs/spec/equations.md, "Worked cards").
+# Display only (not hashed): purpose, input sources, sanity test, what to compare. Every number on a card is
+# produced by running the function (tools/eq_worked.py); `check` fails when a card does not reproduce.
+
+[fs_error]
+purpose = "Current error of the INA229 chain with shunt and INA229 at one ambient: how far the reading is from the true current because of the shunt (tolerance, TCR, SHUNT_CAL rounding) and the INA229 (gain, offset). The design needs it for the power error and the error-vs-temperature sampling."
+case = "fs_uncal_error"
+compare = "Units A, sign measured minus true (positive reads high). Compare the two budget lines with the cited rows: the shunt line is about i_true x (tolerance + TCR x dT), the INA229 line about i_true x gain + offset / r_nom."
+omitted = "CMRR, PSRR, INL and 1 LSB quantisation (the INA229 current_error excludes them; the 1 LSB is added by the caller)."
+budget = ["shunt_error", "ina229_error"]
+
+[fs_error.inputs.i_true]
+source = "design choice: full-scale current i_fs_a (params.json)"
+[fs_error.inputs.r_nom]
+source = "design choice: shunt value (WSK2512, params.json and spec.md)"
+[fs_error.inputs.r_tol]
+source = "datasheet: WSK2512 tolerance row of the code (p.1), the corner that maximises the error"
+from = "tau"
+[fs_error.inputs.r_tcr]
+source = "datasheet: WSK2512 TCR row (p.2), the corner that maximises the error"
+from = "alpha"
+[fs_error.inputs.t_c]
+source = "design choice: maximum ambient (params.json)"
+from = "t_amb"
+[fs_error.inputs.gserr]
+source = "datasheet: INA229 gserr_25c (p.5), worst-case corner"
+[fs_error.inputs.gs_drift]
+source = "datasheet: INA229 gs_drift_25c (p.5), worst-case corner"
+[fs_error.inputs.vos25]
+source = "datasheet: INA229 shunt offset row used by the analysis (p.5), worst-case corner"
+[fs_error.inputs.vos_drift]
+source = "datasheet: INA229 vos_drift_full (p.5), worst-case corner"
+[fs_error.inputs.cal_gain]
+source = "datasheet: SHUNT_CAL integer rounding scale (p.30), from the analysis"
+[fs_error.inputs.t_ref_c]
+source = "assumption: reference temperature of the shunt resistance, the datasheet states none (params.json t_ref_c)"
+
+[fs_error.sanity]
+set = { r_tol = 0.0, r_tcr = 0.0, t_c = 25.0, gserr = 0.0, gs_drift = 0.0, vos25 = 0.0, vos_drift = 0.0, cal_gain = 1.0 }
+expect = "0.0"
+text = "With a perfect shunt and a perfect INA229 at the reference temperature there is nothing to add."
+
+[fs_error_sh]
+purpose = "Same current error as fs_error, but the shunt resistance is taken at its self-heated element temperature while the INA229 stays at ambient. The design needs it because the shunt runs hotter than the board at full current."
+case = "fs_uncal_error"
+compare = "Units A, sign measured minus true. The shunt line grows with the element temperature through the TCR, the INA229 line follows ambient. ESTIMATE: the element temperature comes from the derating curve."
+omitted = "Same as fs_error: CMRR, PSRR, INL, 1 LSB."
+budget = ["shunt_error", "ina229_error"]
+
+[fs_error_sh.inputs.i_true]
+source = "design choice: full-scale current i_fs_a (params.json)"
+[fs_error_sh.inputs.r_nom]
+source = "design choice: shunt value (WSK2512, params.json and spec.md)"
+[fs_error_sh.inputs.r_tol]
+source = "datasheet: WSK2512 tolerance row of the code (p.1), the corner that maximises the error"
+from = "tau"
+[fs_error_sh.inputs.r_tcr]
+source = "datasheet: WSK2512 TCR row (p.2), the corner that maximises the error"
+from = "alpha"
+[fs_error_sh.inputs.t_sh]
+source = "equation eq.shunt_selfheating.t_shunt (ESTIMATE from the DS p.3 derating curve)"
+[fs_error_sh.inputs.t_amb]
+source = "design choice: maximum ambient (params.json)"
+[fs_error_sh.inputs.gserr]
+source = "datasheet: INA229 gserr_25c (p.5), worst-case corner"
+[fs_error_sh.inputs.gs_drift]
+source = "datasheet: INA229 gs_drift_25c (p.5), worst-case corner"
+[fs_error_sh.inputs.vos25]
+source = "datasheet: INA229 shunt offset row used by the analysis (p.5), worst-case corner"
+[fs_error_sh.inputs.vos_drift]
+source = "datasheet: INA229 vos_drift_full (p.5), worst-case corner"
+[fs_error_sh.inputs.cal_gain]
+source = "datasheet: SHUNT_CAL integer rounding scale (p.30), from the analysis"
+[fs_error_sh.inputs.t_ref_c]
+source = "assumption: reference temperature of the shunt resistance, the datasheet states none (params.json t_ref_c)"
+
+[fs_error_sh.sanity]
+set = { r_tol = 0.0, r_tcr = 0.0, t_sh = 25.0, t_amb = 25.0, gserr = 0.0, gs_drift = 0.0, vos25 = 0.0, vos_drift = 0.0, cal_gain = 1.0 }
+expect = "0.0"
+text = "With a perfect shunt and INA229 and both temperatures at the reference there is nothing to add."
+
+[meas_i]
+purpose = "The current the INA229 reports for a true current before any calibration: shunt tolerance, TCR at the element temperature and solder shift, then the INA229 gain and offset. fs_uncal_error and fs_cal_error both start from it."
+case = "fs_uncal_error"
+compare = "Units A. The reading sits within a few tenths of a percent of i_true; compare shunt_r with r_nom x (1 + tolerance) x (1 + TCR x dT) plus the solder shift, and ina229_error with the gain and offset rows."
+omitted = "CMRR, PSRR, INL, 1 LSB quantisation."
+
+[meas_i.inputs.i_true]
+source = "design choice: full-scale current i_fs_a (params.json)"
+[meas_i.inputs.r_nom]
+source = "design choice: shunt value (WSK2512, params.json and spec.md)"
+[meas_i.inputs.t_ref_c]
+source = "assumption: reference temperature of the shunt resistance, the datasheet states none (params.json t_ref_c)"
+[meas_i.inputs.tau]
+source = "datasheet: WSK2512 tolerance row of the code (p.1), the corner that maximises the error"
+[meas_i.inputs.alpha]
+source = "datasheet: WSK2512 TCR row (p.2), the corner that maximises the error"
+[meas_i.inputs.s_abs]
+source = "datasheet: WSK2512 solder-heat shift perf_solder_heat plus perf_offset_ohm (p.3)"
+[meas_i.inputs.t_el]
+source = "equation eq.shunt_selfheating.t_shunt (ESTIMATE from the DS p.3 derating curve)"
+from = "t_sh"
+[meas_i.inputs.t_amb]
+source = "design choice: maximum ambient (params.json)"
+[meas_i.inputs.gserr]
+source = "datasheet: INA229 gserr_25c (p.5), worst-case corner"
+[meas_i.inputs.gs_drift]
+source = "datasheet: INA229 gs_drift_25c (p.5), worst-case corner"
+[meas_i.inputs.vos25]
+source = "datasheet: INA229 shunt offset row used by the analysis (p.5), worst-case corner"
+[meas_i.inputs.vos_drift]
+source = "datasheet: INA229 vos_drift_full (p.5), worst-case corner"
+
+[meas_i.sanity]
+set = { tau = 0.0, alpha = 0.0, s_abs = 0.0, t_el = 25.0, gserr = 0.0, gs_drift = 0.0, vos25 = 0.0, vos_drift = 0.0, cal_gain = 1.0, t_amb = 25.0 }
+expect = "i_true"
+text = "With a perfect shunt and INA229 the reading equals the true current."
+
+[fs_uncal_error]
+purpose = "Uncalibrated beginning-of-life current error: the meas_i reading minus the true current. It is the reported worst-case error of the uncalibrated design at full scale."
+case = "fs_uncal_error"
+compare = "Units A, sign measured minus true. This is the recorded worst corner; compare it with the reported uncalibrated full-scale error (values.json err_fs_uncal_pct)."
+omitted = "Nothing is removed: with no calibration every term of meas_i stays; the 1 LSB is added by the caller."
+
+[fs_uncal_error.inputs.i_true]
+source = "design choice: full-scale current i_fs_a (params.json)"
+[fs_uncal_error.inputs.r_nom]
+source = "design choice: shunt value (WSK2512, params.json and spec.md)"
+[fs_uncal_error.inputs.t_ref_c]
+source = "assumption: reference temperature of the shunt resistance, the datasheet states none (params.json t_ref_c)"
+[fs_uncal_error.inputs.tau]
+source = "datasheet: WSK2512 tolerance row of the code (p.1), the corner that maximises the error"
+[fs_uncal_error.inputs.alpha]
+source = "datasheet: WSK2512 TCR row (p.2), the corner that maximises the error"
+[fs_uncal_error.inputs.s_abs]
+source = "datasheet: WSK2512 solder-heat shift perf_solder_heat plus perf_offset_ohm (p.3)"
+[fs_uncal_error.inputs.t_sh]
+source = "equation eq.shunt_selfheating.t_shunt (ESTIMATE from the DS p.3 derating curve)"
+[fs_uncal_error.inputs.t_amb]
+source = "design choice: maximum ambient (params.json)"
+[fs_uncal_error.inputs.gserr]
+source = "datasheet: INA229 gserr_25c (p.5), worst-case corner"
+[fs_uncal_error.inputs.gs_drift]
+source = "datasheet: INA229 gs_drift_25c (p.5), worst-case corner"
+[fs_uncal_error.inputs.vos25]
+source = "datasheet: INA229 shunt offset row used by the analysis (p.5), worst-case corner"
+[fs_uncal_error.inputs.vos_drift]
+source = "datasheet: INA229 vos_drift_full (p.5), worst-case corner"
+[fs_uncal_error.inputs.cal_gain]
+source = "datasheet: SHUNT_CAL integer rounding scale (p.30), from the analysis"
+
+[fs_uncal_error.sanity]
+set = { tau = 0.0, alpha = 0.0, s_abs = 0.0, t_sh = 25.0, t_amb = 25.0, gserr = 0.0, gs_drift = 0.0, vos25 = 0.0, vos_drift = 0.0, cal_gain = 1.0 }
+expect = "0.0"
+text = "With a perfect shunt and INA229 the reading equals the true current, so the error is zero."
+
+[fs_cal_error]
+purpose = "Calibrated beginning-of-life current error after a one-point gain calibration at the cal current: shows what one gain removes and what remains. It is the reported worst-case error of the calibrated design."
+case = "fs_cal_error"
+compare = "Units A, sign measured minus true. The gain absorbs tolerance, solder shift, GSERR and SHUNT_CAL rounding; what remains is e_ref, the TCR between the two element temperatures, the INA229 drift against cal_ta and the offset away from the cal point. Both readings are meas_i results."
+omitted = "cal_gain stays 1.0 in both meas_i calls: the calibration gain absorbs any scalar. The 1 LSB of the operating reading is added by the caller."
+
+[fs_cal_error.inputs.i_true]
+source = "design choice: full-scale current i_fs_a (params.json)"
+[fs_cal_error.inputs.r_nom]
+source = "design choice: shunt value (WSK2512, params.json and spec.md)"
+[fs_cal_error.inputs.t_ref_c]
+source = "assumption: reference temperature of the shunt resistance, the datasheet states none (params.json t_ref_c)"
+[fs_cal_error.inputs.cal_i]
+source = "design choice: one-point calibration current cal_i_a (params.json)"
+[fs_cal_error.inputs.cal_ta]
+source = "design choice: ambient at calibration cal_ta_c (params.json)"
+[fs_cal_error.inputs.tau]
+source = "datasheet: WSK2512 tolerance row of the code (p.1), the corner that maximises the error"
+[fs_cal_error.inputs.alpha]
+source = "datasheet: WSK2512 TCR row (p.2), the corner that maximises the error"
+[fs_cal_error.inputs.s_abs]
+source = "datasheet: WSK2512 solder-heat shift perf_solder_heat plus perf_offset_ohm (p.3)"
+[fs_cal_error.inputs.t_cal]
+source = "equation eq.shunt_selfheating.t_shunt at the calibration current (ESTIMATE)"
+[fs_cal_error.inputs.t_sh]
+source = "equation eq.shunt_selfheating.t_shunt (ESTIMATE from the DS p.3 derating curve)"
+[fs_cal_error.inputs.t_amb]
+source = "design choice: maximum ambient (params.json)"
+[fs_cal_error.inputs.gserr]
+source = "datasheet: INA229 gserr_25c (p.5), worst-case corner"
+[fs_cal_error.inputs.gs_drift]
+source = "datasheet: INA229 gs_drift_25c (p.5), worst-case corner"
+[fs_cal_error.inputs.vos25]
+source = "datasheet: INA229 shunt offset row used by the analysis (p.5), worst-case corner"
+[fs_cal_error.inputs.vos_drift]
+source = "datasheet: INA229 vos_drift_full (p.5), worst-case corner"
+[fs_cal_error.inputs.e_ref]
+source = "design choice: calibration reference accuracy cal_ref_pct (params.json), worst-case corner"
+[fs_cal_error.inputs.q_cal]
+source = "datasheet: 1 LSB of the current reading (p.30 Eq. 3), worst-case corner"
+
+[fs_cal_error.sanity]
+set = { tau = 0.0, alpha = 0.0, s_abs = 0.0, t_cal = 25.0, t_sh = 25.0, t_amb = 25.0, cal_ta = 25.0, gserr = 0.0, gs_drift = 0.0, vos25 = 0.0, vos_drift = 0.0, e_ref = 0.0, q_cal = 0.0, i_true = 6.0, cal_i = 6.0 }
+expect = "0.0"
+text = "With a perfect shunt and INA229, a perfect reference and no quantisation the gain is exactly 1 and the error is zero."
+
+[vbus_error]
+purpose = "Bus-voltage measurement error of the INA229: gain error and drift, offset and drift, and the supply (PSRR) term. The design needs it for the bus-voltage accuracy table."
+case = "fs_uncal_error"
+compare = "Units V, sign measured minus true. At 24 V the gain term is about v_true x gberr and the offset term is vos_bus; drift adds both at the hot end."
+omitted = "The PSRR term is zero in this case (dvs = 0): the datasheet gives it typical only, and the power call also sets it to 0."
+
+[vbus_error.inputs.v_true]
+source = "design choice: intermediate bus voltage vbus_mid_v (params.json)"
+value = 24.0
+[vbus_error.inputs.vos_bus]
+source = "datasheet: INA229 vos_bus_25c max (p.5)"
+row = "TexasInstruments/INA229AIDGS:vos_bus_25c.max"
+[vbus_error.inputs.vos_bus_drift]
+source = "datasheet: INA229 vos_bus_drift_full max (p.5)"
+row = "TexasInstruments/INA229AIDGS:vos_bus_drift_full.max"
+[vbus_error.inputs.vos_bus_psrr]
+source = "datasheet: INA229 vos_bus_psrr_25c (p.5), typical only, taken as 0 as the analysis does"
+value = 0.0
+[vbus_error.inputs.dvs]
+source = "design choice: supply deviation from the PSRR reference, 0 as the analysis does"
+value = 0.0
+[vbus_error.inputs.gberr]
+source = "datasheet: INA229 gberr_25c max (p.5)"
+row = "TexasInstruments/INA229AIDGS:gberr_25c.max"
+[vbus_error.inputs.gb_drift]
+source = "datasheet: INA229 gb_drift_25c max (p.5)"
+row = "TexasInstruments/INA229AIDGS:gb_drift_25c.max"
+[vbus_error.inputs.t_c]
+source = "design choice: maximum ambient (params.json)"
+from = "t_amb"
+
+[vbus_error.sanity]
+set = { vos_bus = 0.0, vos_bus_drift = 0.0, vos_bus_psrr = 0.0, dvs = 0.0, gberr = 0.0, gb_drift = 0.0 }
+expect = "0.0"
+text = "With no gain error, offset or supply term the reading equals the true voltage."
+
+[power_error]
+purpose = "Fractional error of the power reading P = V x I: the current error and the bus-voltage error, each with its 1 LSB, combined at one ambient. The design needs it for the power-accuracy chart."
+case = "fs_uncal_error"
+compare = "Unitless fraction, sign (read minus true) over true, positive reads high. For small errors it is close to e_I / I + e_V / V; compare the two parts with fs_error and vbus_error."
+omitted = "The PSRR term of the bus voltage is zero (typical only). Cross terms are kept, not dropped."
+
+[power_error.inputs.i_true]
+source = "design choice: full-scale current i_fs_a (params.json)"
+[power_error.inputs.v_true]
+source = "design choice: intermediate bus voltage vbus_mid_v (params.json)"
+value = 24.0
+[power_error.inputs.r_nom]
+source = "design choice: shunt value (WSK2512, params.json and spec.md)"
+[power_error.inputs.r_tol]
+source = "datasheet: WSK2512 tolerance row of the code (p.1), the corner that maximises the error"
+from = "tau"
+[power_error.inputs.r_tcr]
+source = "datasheet: WSK2512 TCR row (p.2), the corner that maximises the error"
+from = "alpha"
+[power_error.inputs.gserr]
+source = "datasheet: INA229 gserr_25c (p.5), worst-case corner"
+[power_error.inputs.gs_drift]
+source = "datasheet: INA229 gs_drift_25c (p.5), worst-case corner"
+[power_error.inputs.vos25]
+source = "datasheet: INA229 shunt offset row used by the analysis (p.5), worst-case corner"
+[power_error.inputs.vos_drift]
+source = "datasheet: INA229 vos_drift_full (p.5), worst-case corner"
+[power_error.inputs.cal_gain]
+source = "datasheet: SHUNT_CAL integer rounding scale (p.30), from the analysis"
+[power_error.inputs.lsb_i]
+source = "datasheet: 1 LSB of the CURRENT register (p.30 Eq. 3), values.json current_lsb_ua"
+value = 1.1444091796875e-05
+[power_error.inputs.vos_bus]
+source = "datasheet: INA229 vos_bus_25c max (p.5)"
+row = "TexasInstruments/INA229AIDGS:vos_bus_25c.max"
+[power_error.inputs.vos_bus_drift]
+source = "datasheet: INA229 vos_bus_drift_full max (p.5)"
+row = "TexasInstruments/INA229AIDGS:vos_bus_drift_full.max"
+[power_error.inputs.gberr]
+source = "datasheet: INA229 gberr_25c max (p.5)"
+row = "TexasInstruments/INA229AIDGS:gberr_25c.max"
+[power_error.inputs.gb_drift]
+source = "datasheet: INA229 gb_drift_25c max (p.5)"
+row = "TexasInstruments/INA229AIDGS:gb_drift_25c.max"
+[power_error.inputs.lsb_v]
+source = "datasheet: INA229 lsb_vbus_25c typ (p.5), 1 LSB of the bus voltage"
+row = "TexasInstruments/INA229AIDGS:lsb_vbus_25c.typ"
+[power_error.inputs.t_c]
+source = "design choice: maximum ambient (params.json)"
+from = "t_amb"
+[power_error.inputs.t_ref_c]
+source = "assumption: reference temperature of the shunt resistance, the datasheet states none (params.json t_ref_c)"
+
+[power_error.sanity]
+set = { r_tol = 0.0, r_tcr = 0.0, t_c = 25.0, gserr = 0.0, gs_drift = 0.0, vos25 = 0.0, vos_drift = 0.0, cal_gain = 1.0, lsb_i = 0.0, vos_bus = 0.0, vos_bus_drift = 0.0, gberr = 0.0, gb_drift = 0.0, lsb_v = 0.0 }
+expect = "0.0"
+text = "With every error source at zero the power reading equals the true power."
+
+[vsense_round_up_mv]
+purpose = "Rounds the self-heated worst sense voltage up to the 0.1 mV step of the vsense_max configuration. The design needs it so the configured limit always covers the estimate."
+case = "vsense_max_v"
+compare = "Units mV. The result is at or just above vs_v x 1000, within one 0.1 mV step."
+omitted = "Nothing: the round(..., 6) inside is a float guard before the ceiling, not a quantity."
+
+[vsense_round_up_mv.inputs.vs_v]
+source = "equation eq.shunt_selfheating (self-heated worst sense voltage), recorded case"
+from = "vs_v"
+
+[vsense_round_up_mv.sanity]
+set = { vs_v = 0.0605 }
+expect = "60.5"
+text = "0.0605 V is exactly 60.5 mV, already on a 0.1 mV step, so it does not move."
+
+[vsense_max_v]
+purpose = "The vsense_max configuration limit in volts: the rounded-up sense voltage divided by 1000. The design needs it as the INA229 ADC range check."
+case = "vsense_max_v"
+compare = "Units V. The result is the vsense_max value, a little above vs_v."
+omitted = "Nothing."
+
+[vsense_max_v.inputs.vs_v]
+source = "equation eq.shunt_selfheating (self-heated worst sense voltage), recorded case"
+from = "vs_v"
+
+[vsense_max_v.sanity]
+set = { vs_v = 0.0605 }
+expect = "0.0605"
+text = "0.0605 V is on a 0.1 mV step, so the limit is 0.0605 V."

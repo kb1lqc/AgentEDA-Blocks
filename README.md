@@ -82,12 +82,20 @@ signed off yet.
 3. Tick only what matches the page. Stamps reach this repo with the next library release and version bump.
 
 ### Reviewing formulas
-1. Run `python3 tools/equations.py page --out-dir <folder> <Block>` and open the page. Each formula gets a card with the
-   math, what every symbol means, where it came from, and its result recomputed with the real numbers from the analysis.
-2. Compare the card with its source. Check units and signs. Choices such as "we picked this resistor" are listed
-   separately, with the reason, and need no tick.
-3. Stamp what you approve: `python3 tools/equations.py stamp <id>` (use Python 3.12, in your own terminal). Editing the
-   formula afterwards cancels the stamp, which is on purpose.
+1. **Run it.** In your own terminal (Python 3.12, `gh` logged in): `python3 tools/equations.py review <Block>`. It opens a
+   page on your machine with one card per formula. (`python3 tools/equations.py page --out-dir <folder> <Block>` writes
+   the same page as a file, for CI artifacts.)
+2. **Read a card, top to bottom, without the math.** What it calculates and why; a real case with every input, its unit
+   and where it came from; the steps with the numbers substituted, ending in the result; an error budget; a sanity test
+   you can do by hand. The math, symbols and code are folded under "Details". Every number was produced by running the
+   function.
+3. **What to compare.** Units and sign; the one or two cited numbers that drive the result; the sanity test. Choices such
+   as "we picked this resistor" are listed separately, with the reason, and need no tick.
+4. **Three outcomes.** Tick it (it matches); leave it unticked (wrong or unclear); or it shows FIX FIRST (a machine check
+   failed: no tick box).
+5. **Stamp.** Press **Stamp N equations and open PR**. It creates a `review/<block>-eq-<you>-<date>` branch from
+   `origin/main`, stamps, runs verify, commits only the stamped files and opens the PR. Editing a formula afterwards
+   cancels its stamp, which is on purpose.
 
 The list of every formula is [`docs/EQUATIONS.md`](docs/EQUATIONS.md); the rules are in
 [`docs/spec/equations.md`](docs/spec/equations.md).

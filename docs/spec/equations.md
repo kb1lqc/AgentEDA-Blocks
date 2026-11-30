@@ -1,6 +1,6 @@
 # Equations: one source, reused, reviewed
 
-Status: implemented (`tools/equations.py`); `new`, `lint`, `dossier` and `probe` need a library release with them. Replaces the earlier `calc-review.md` draft. Spans two repos: the library
+Status: implemented (`tools/equations.py`, `tools/eq_worked.py`, `tools/eq_review.py`); `new`, `lint`, `dossier` and `probe` need a library release with them. Replaces the earlier `calc-review.md` draft. Spans two repos: the library
 (`AgentEDA-Parts`, pinned here at `ZL_VERSION`) and this one. The "Parts side" section is to move into the library's
 `docs/spec/` first (its rule: spec, then data, then `lib/` with tests).
 
@@ -93,6 +93,7 @@ Count line: `equations: k of n checked (m FIX_FIRST); library: k of n; inline: <
 | `inline [<Block>] [--update]` | print the inline arithmetic count, the baseline and the first 20 lines (`file:line: source`, in line order); `--update` rewrites the baseline | this repo |
 | `check [--log FILE]` | machine checks 1-6, the inline ratchet and the pin guard; one count line or the first 5 failures | this repo |
 | `find`, `index`, `page`, `stamp` | as above and below | this repo |
+| `review [<Block>] [--dry-run] [--no-browser]` | the local review page with one stamp button ("Run it" below); refused when `CLAUDECODE` is set | this repo |
 | `new <id> [--home topic:<name>\|block:<Block>]` | append a TODO skeleton record for a function already written in the matching `.py` (`lib.equations.scaffold_record(calc_module, fn, eqs)`, given the `.py` path); the skeleton writes `kind = "TODO"` and never defaults to `datasheet`, so `check` and `lint` flag it until filled; refuses an existing record | next library release |
 | `lint [<Block>\|<topic>\|<id>]` | record quality (`lib.equations.lint_equation(eq, by_id)`); `stamp` refuses an equation that has lint findings | next library release |
 | `dossier [<Block>\|<topic>\|<id>] [--out FILE]` | per-equation reviewer dossier (`lib.equations.dossier(eqs, by_id)`, one call over the selection) | next library release |
@@ -136,6 +137,39 @@ limit, margin) and, for each, the same id used in other blocks; tick box (kept i
 `stamp` command. The page writes nothing. `FIX_FIRST` shows the failed check and no tick box. A tick means: **this
 equation is right and cites what it says, the code implements it as written (units, signs, terms), the symbols are the
 right quantities.**
+
+## Worked cards (`blocks/<Block>/worked.toml`)
+A card is read top to bottom without LaTeX: one sentence on what it calculates and why the design needs it; the case
+(every input with its value, unit and source: a datasheet row, a design choice or another equation); the steps with the
+numbers substituted, ending in the result; an error budget where the result is a sum; what was left out; a hand-checkable
+sanity test; "What to compare". Formula, symbol table, cite, source, `calls` and cases are folded under "Details".
+
+- **Numbers come from running the function.** The case is a recorded case of the block (`case = "<name>"` names the id
+  `<Block>.<name>`; same-named arguments are the inputs, `from = "<case arg>"` renames one), a library row read through
+  `lib.load` (`row = "<Mfr>/<Value>:<key>.<min|typ|max>"`, SI) or a typed design value that carries a design-choice
+  source. The steps are the function's own named local variables, read by a tracer at its return (`tools/eq_worked.py`).
+- **Write the body the way an engineer writes it on paper.** The physical relation first, then the small corrections in
+  the order they happen in the circuit; one named step per line, `name = expr  # plain words [unit]`; the trailing comment
+  is the step's purpose and unit on the card (comments are not hashed). No `extends` chains: an equation that reuses
+  another (`meas_i` inside `fs_cal_error`) is a step with that equation's value. Cut a term that is zero or negligible here
+  and say so under `omitted`. Operation order stays as the analysis had it, so results are bit-identical.
+- **The sidecar is display only** (not hashed; the library record rejects unknown fields, so it cannot live in the
+  record yet). Per function: `purpose`, `case`, `compare`, `omitted`, optional `budget` (locals that must add up to the
+  result), `[inputs.<arg>]` (a `source` for every parameter) and `[sanity]` (`set` overrides, `expect` expression over
+  the inputs, `text`). `check` builds every card and marks a function `FIX_FIRST` (no tick box) when an input has no
+  source, a step has no comment, the budget does not add up, or the sanity test does not give its expected value.
+- An equation with no sidecar entry keeps the plain card.
+
+## Run it (`python3 tools/equations.py review [<Block>]`)
+A person runs it in their own terminal (Python 3.12, `gh` logged in); it is refused when `CLAUDECODE` is set (agents
+never stamp). It serves the page on 127.0.0.1, random port, random token in the URL, with a tick box only for NEW, STALE
+and MACHINE_ONLY equations without a failed check, and the button **Stamp N equations and open PR**. With the tree clean
+(untracked files allowed) it runs, showing each command: `git fetch origin`; `git switch -c
+review/<block>-eq-<login>-<YYYYMMDD>[-n] origin/main`; `tools/equations.py stamp --who <login> <refs>` (a refusal switches
+back and deletes the branch); `tools/verify.py` (a failure leaves the branch, uncommitted, for you); `git add` and
+`commit` of the stamped records files only (anything else changed stops it); `git push -u origin <branch>`; `gh pr
+create`. Then the server exits. `--dry-run` shows these commands and runs none. `page` stays for CI artifacts and
+Markdown. Page and flow are those of the library's `tools/review.py` (`docs/spec/review-view.md`).
 
 ## Math rendering
 LaTeX in the record is the source and is hashed. The Markdown output renders it with GitHub `$$ ... $$` blocks (also

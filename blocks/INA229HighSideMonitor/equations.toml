@@ -43,9 +43,8 @@ result = { tex = 'V_\mathrm{max}', meaning = "configuration limit, rounded up to
 title = "INA229 current error with the shunt at ambient (tolerance, TCR, gain, offset, SHUNT_CAL)"
 kind = "derived"
 latex = [
-  'R_\mathrm{act} = R_\mathrm{WSK2512}\bigl(R_\mathrm{nom},\varepsilon,\alpha,T_c,T_\mathrm{ref}\bigr)',
-  'I_\mathrm{seen} = I \,\frac{R_\mathrm{act}}{R_\mathrm{nom}}\,c_\mathrm{cal}',
-  'e = (I_\mathrm{seen} - I) + e_\mathrm{INA}\bigl(I_\mathrm{seen},\,R_\mathrm{nom},\,V_\mathrm{os},\,\dot V_\mathrm{os},\,g_\mathrm{err},\,\dot g,\,T_c\bigr)',
+  'I_\mathrm{seen} = I \,\frac{R_\mathrm{shunt}(T_c)}{R_\mathrm{nom}}\,c_\mathrm{cal}',
+  'e = \underbrace{(I_\mathrm{seen} - I)}_{\text{shunt error}} + \underbrace{e_\mathrm{INA}(I_\mathrm{seen},\,T_c)}_{\text{INA229 error}}',
 ]
 cite = "not a datasheet equation; shunt tolerance (DS p.1) and TCR (DS p.2) of the WSK2512 code, INA229 gain and offset terms (DS p.5) through the INA229 current_error, SHUNT_CAL scale c_cal (DS p.30, Eq. 2)"
 note = "The INA229 terms are the library INA229 calc.current_error (no library record yet). The error is quadratic in T_c, so the caller samples interior points."
@@ -68,13 +67,11 @@ result = { tex = 'e', meaning = "measured minus true current (positive = reads h
 [equation.fs_error_sh]
 title = "INA229 current error with the shunt at its self-heated element temperature (ESTIMATE)"
 kind = "derived"
-extends = "INA229HighSideMonitor.fs_error"
 latex = [
-  'R_\mathrm{act} = R_\mathrm{WSK2512}\bigl(R_\mathrm{nom},\varepsilon,\alpha,T_\mathrm{sh},T_\mathrm{ref}\bigr)',
-  'I_\mathrm{seen} = I \,\frac{R_\mathrm{act}}{R_\mathrm{nom}}\,c_\mathrm{cal}',
-  'e = (I_\mathrm{seen} - I) + e_\mathrm{INA}\bigl(I_\mathrm{seen},\,R_\mathrm{nom},\,V_\mathrm{os},\,\dot V_\mathrm{os},\,g_\mathrm{err},\,\dot g,\,T_\mathrm{amb}\bigr)',
+  'I_\mathrm{seen} = I \,\frac{R_\mathrm{shunt}(T_\mathrm{sh})}{R_\mathrm{nom}}\,c_\mathrm{cal}',
+  'e = \underbrace{(I_\mathrm{seen} - I)}_{\text{shunt error}} + \underbrace{e_\mathrm{INA}(I_\mathrm{seen},\,T_\mathrm{amb})}_{\text{INA229 error}}',
 ]
-cite = "not a datasheet equation; extends fs_error. Changed terms: the shunt resistance is at the element temperature T_sh (not T_c), and the INA229 gain and offset terms are at the ambient T_amb (not T_c). ESTIMATE of T_sh: rise, theta_est from the DS p.3 derating curve (curve)"
+cite = "not a datasheet equation; same steps as fs_error with the shunt resistance at the element temperature T_sh and the INA229 gain and offset at the ambient T_amb. ESTIMATE of T_sh: rise, theta_est from the DS p.3 derating curve (curve)"
 note = "ESTIMATE: the element temperature is an estimate (theta_est, the derating curve). Every other term is as in fs_error. The function is multilinear in T_sh and T_amb."
 reuse_search = "find: current gain offset error shunt element; WSK2512.resistance_worst (called, not copied); INA229 current_error (library calc). Same family as fs_error."
 
@@ -124,11 +121,10 @@ result = { tex = 'I_\mathrm{meas}', meaning = "current reading before calibratio
 [equation.fs_uncal_error]
 title = "Uncalibrated BOL current error (reading minus true)"
 kind = "derived"
-extends = "INA229HighSideMonitor.meas_i"
 latex = [
   'e_\mathrm{uncal} = I_\mathrm{meas}(I) - I',
 ]
-cite = "not a datasheet equation; extends meas_i. Changed term: the true current is subtracted (the error, not the reading); no term is removed, since there is no calibration"
+cite = "not a datasheet equation; the meas_i reading minus the true current; no term is removed, since there is no calibration"
 reuse_search = "find: uncalibrated current error reading; none found as a record. Composes meas_i of this block."
 
 [equation.fs_uncal_error.symbols]
@@ -150,13 +146,12 @@ result = { tex = 'e_\mathrm{uncal}', meaning = "uncalibrated error, measured min
 [equation.fs_cal_error]
 title = "Calibrated BOL current error after one-point gain calibration"
 kind = "derived"
-extends = "INA229HighSideMonitor.meas_i"
 latex = [
   'M_\mathrm{cal} = I_\mathrm{meas}(I_\mathrm{cal};\,T_\mathrm{cal},T_\mathrm{cal,amb}) + q_\mathrm{cal}',
   'k = \frac{I_\mathrm{cal}\,(1 + e_\mathrm{ref})}{M_\mathrm{cal}}',
   'e_\mathrm{cal} = k\,I_\mathrm{meas}(I;\,T_\mathrm{sh},T_\mathrm{amb}) - I',
 ]
-cite = "not a datasheet equation; extends meas_i. Changed terms: the one-point gain k, the calibration reading with the 1 LSB q_cal (DS p.30 Eq. 3), and the reference e_ref (CAL_REF_PCT, design input). cal_gain is omitted (1.0) at both meas_i calls: the calibration constant k absorbs a scalar"
+cite = "not a datasheet equation; two meas_i readings (cal point and operating point) and one gain. Terms: the one-point gain k, the calibration reading with the 1 LSB q_cal (DS p.30 Eq. 3), and the reference e_ref (CAL_REF_PCT, design input). cal_gain is omitted (1.0) at both meas_i calls: the calibration constant k absorbs a scalar"
 note = "The gain absorbs every term that scales the whole reading at the cal point. The offset share away from the cal point is not a gain and stays."
 reuse_search = "find: calibration calibrated gain one-point cal; none found as a record. Composes meas_i of this block and the library current_error through meas_i."
 
