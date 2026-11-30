@@ -113,6 +113,12 @@ git -C AgentEDA-Blocks config core.hooksPath tools/git      # checks run automat
 python3.12 -m venv .venv && .venv/bin/pip install matplotlib
 ```
 
+Activate the venv in every terminal you use for these tools (`source .venv/bin/activate`), and check `python3 --version`
+says 3.12. Two errors you may meet:
+- `every state shows UNKNOWN` or `running Python 3.14`: you're not on 3.12.
+- `library ... has no lib/equations.py`: your library checkout isn't at the `ZL_VERSION` tag. Re-clone it, or set
+  `ZENER_LIBRARY` to a clean checkout of that tag, and run `python3 tools/check_env.py`.
+
 Why Python 3.12: the stamps depend on how Python reads the code, and that differs between versions. On any other
 version the stamps show UNKNOWN and stamping is refused. Keep the library outside this repo (`pcb` refuses nested
 projects); set `ZENER_LIBRARY` if yours lives elsewhere.
