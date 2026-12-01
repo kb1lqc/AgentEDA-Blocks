@@ -153,6 +153,35 @@ sanity test; "What to compare". Formula, symbol table, cite, source, `calls` and
   is the step's purpose and unit on the card (comments are not hashed). No `extends` chains: an equation that reuses
   another (`meas_i` inside `fs_cal_error`) is a step with that equation's value. Cut a term that is zero or negligible here
   and say so under `omitted`. Operation order stays as the analysis had it, so results are bit-identical.
+- **Every card, every block, the same layout.** Title, then the rendered equation (the record's `latex`), then the worked
+  part, then the tick box, then Details (symbols, cite, source, calls, cases). This is built by the page code from the
+  record and the run, so a new block gets it without a setting. `check` enforces what a person cannot see being
+  missing: a card for every public equation, a source for every input, a comment on every own step, a result that is an
+  error (result meaning contains "error", unit not `1`) names `relative_to`, and a run that called other functions has
+  them opened on the card. Any miss is `FIX_FIRST`: no tick box.
+- **Calls open inline (display only).** A step that calls another function (`meas_i` inside `fs_cal_error`, a library
+  `calc.py` function inside `meas_i`) is followed by that callee's own steps, indented, with the callee's numbers, two
+  levels of callees deep (`fs_cal_error` > `meas_i` > library function); a function called again from the same line (a
+  loop) is opened once, for its LAST call (the converged one), and the row says how many calls there were, so a card
+  stays readable; a callee with only a `return` shows that return expression with its numbers. The records stay
+  unchained: nothing is merged, hashed or re-stated, the tracer only reads what the run already did. A callee step with
+  no `# words [unit]` comment shows blank words (no finding): the comment rule binds the block's own functions only.
+- **Every statement shows its own numbers.** The tracer records the locals just before and just after each line of the
+  function in its last pass, so a name assigned more than once (`i = i_start`, then `i = i_new` in a loop) shows on
+  each row the value that statement produced, never the end-of-function value. `name = expr  # words [unit]` inside a
+  loop or branch is a step like any other (comment required): it is marked "(last of N passes)" or "(in a branch)", and a
+  branch not taken in the recorded case reads "(not reached in this case)", which is no failure. Tuple targets and a
+  lambda assigned inside a loop or branch are not steps. An opened callee lists its top-level steps only; its own loops
+  and branches are on its own card, and a name it assigns twice is marked "final value".
+- **The result row has the numbers.** The result row reads `expression  =  the same with the numbers in`.
+- **An error result names what it is an error of.** When the result meaning contains "error", the `return` must be a
+  plain difference or sum of two named quantities (`corrected - i_true`), never an expression that computes the
+  measured quantity inside the return line; otherwise the card never shows that quantity (`FIX_FIRST`).
+- **The result in context.** `relative_to = "<arg>"` in a card shows the result as a percent of that input (for
+  example `i_true`). `[<fn>.alone]` lists terms for an "error with only this term" table: `base` sets every
+  imperfection to its perfect value (the overrides of a sanity test), each `[[<fn>.alone.term]]` gives a `label` and the
+  inputs it `keep`s at their case values. Every number is the function run with those inputs; the rows do not sum to
+  the result (terms interact), and the table says so and shows the difference.
 - **The sidecar is display only** (not hashed; the library record rejects unknown fields, so it cannot live in the
   record yet). Per function: `purpose`, `case`, `compare`, `omitted`, optional `budget` (locals that must add up to the
   result), `[inputs.<arg>]` (a `source` for every parameter) and `[sanity]` (`set` overrides, `expect` expression over

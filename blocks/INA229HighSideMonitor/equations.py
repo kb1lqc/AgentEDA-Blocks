@@ -68,7 +68,8 @@ def fs_cal_error(i_true, r_nom, t_ref_c, cal_i, cal_ta, tau, alpha, s_abs, t_cal
     cal_reading = meas_i(cal_i, r_nom, t_ref_c, tau, alpha, s_abs, t_cal, cal_ta, gserr, gs_drift, vos25, vos_drift) + q_cal  # meas_i at the cal point plus 1 LSB [A]
     gain_k = cal_i * (1.0 + e_ref) / cal_reading  # the one gain written at calibration [1]
     reading = meas_i(i_true, r_nom, t_ref_c, tau, alpha, s_abs, t_sh, t_amb, gserr, gs_drift, vos25, vos_drift)  # meas_i: uncalibrated reading in operation [A]
-    return gain_k * reading - i_true
+    corrected = gain_k * reading  # operating reading after the gain: what the calibrated device reports for i_true [A]
+    return corrected - i_true
 
 
 def vbus_error(v_true, vos_bus, vos_bus_drift, vos_bus_psrr, dvs, gberr, gb_drift, t_c):
@@ -91,4 +92,5 @@ def power_error(i_true, v_true, r_nom, r_tol, r_tcr, gserr, gs_drift, vos25, vos
     e_v = bus_error + lsb_v  # plus 1 LSB of the bus reading [V]
     power_read = (i_true + e_i) * (v_true + e_v)  # power the INA229 reports [W]
     power_true = i_true * v_true  # true power [W]
-    return power_read / power_true - 1.0
+    power_ratio = power_read / power_true  # reported power over true power [1]
+    return power_ratio - 1.0

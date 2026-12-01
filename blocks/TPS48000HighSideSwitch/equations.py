@@ -68,10 +68,10 @@ def trip_i_min(vmin, ta, theta, r0, tol, tcr, t_ref_c, bolp, bolo):
     i_start = vmin / r_hi(ta, r0, tol, tcr, t_ref_c, bolp, bolo)  # first guess: highest R at ambient, no self-heating [A]
     i = i_start  # current at the trip once the self-heating loop settles [A]
     for _ in range(400):
-        i_new = vmin / r_hi(sh_elem(i, theta, ta, r0, tol, tcr, t_ref_c, bolp, bolo, "hi"), r0, tol, tcr, t_ref_c, bolp, bolo)
+        i_new = vmin / r_hi(sh_elem(i, theta, ta, r0, tol, tcr, t_ref_c, bolp, bolo, "hi"), r0, tol, tcr, t_ref_c, bolp, bolo)  # trip current for the element temperature at the present i [A]
         if abs(i_new - i) < 1e-12:
             break
-        i = i_new
+        i = i_new  # the next pass uses the new current [A]
     return i
 
 
@@ -80,10 +80,10 @@ def trip_i_max(vmax, ta, theta, r0, tol, tcr, t_ref_c, bolp, bolo):
     i_start = vmax / r_lo(ta, r0, tol, tcr, t_ref_c, bolp, bolo)  # first guess: lowest R at ambient, no self-heating [A]
     i = i_start  # current at the trip once the self-heating loop settles [A]
     for _ in range(400):
-        i_new = vmax / r_lo(sh_elem(i, theta, ta, r0, tol, tcr, t_ref_c, bolp, bolo, "lo"), r0, tol, tcr, t_ref_c, bolp, bolo)
+        i_new = vmax / r_lo(sh_elem(i, theta, ta, r0, tol, tcr, t_ref_c, bolp, bolo, "lo"), r0, tol, tcr, t_ref_c, bolp, bolo)  # trip current for the element temperature at the present i [A]
         if abs(i_new - i) < 1e-12:
             break
-        i = i_new
+        i = i_new  # the next pass uses the new current [A]
     return i
 
 
@@ -129,7 +129,7 @@ def tj_steady(i, ta, rthja, rds10, g25, g175, norm):
     if f(lo) <= 0:
         return lo
     for _ in range(200):
-        mid = 0.5 * (lo + hi)
+        mid = 0.5 * (lo + hi)  # bisection midpoint of the Tj bracket [degC]
         lo, hi = (mid, hi) if f(mid) > 0 else (lo, mid)
     return 0.5 * (lo + hi)
 
@@ -159,7 +159,7 @@ def soa_rect(table, lay, vds, tp):
     between the bracketing lines that cover VDS. Returns (ID or None, note)."""
     avail = []  # (pulse width, current limit) of every SOA line that covers VDS [s, A]
     for w, lab, _ in lay:
-        pts = table.get(lab)
+        pts = table.get(lab)  # the (VDS, ID) points of this SOA line, none when the table has no such line [V, A]
         if pts is None or w == math.inf or vds < pts[0][0] or vds > pts[-1][0]:
             continue
         avail.append((w, _loglog(pts, vds)))
@@ -198,18 +198,18 @@ def run_case(vb, s, load, base, i_des, cl, rds10, g25, g175, norm, zt_t, zt_z, r
     dp = list(np.diff(np.concatenate([[0.0], p_step])))  # power change at each step [W]
     tj_pk, pprev, tj = base, p_step[-1], base
     for k in range(n):
-        tj = base + float(np.dot(dp[: k + 1], zth_v(edges[k + 1] - np.array(ts[: k + 1]), zt_t, zt_z, rthjc)))
-        tj_pk = max(tj_pk, tj)
+        tj = base + float(np.dot(dp[: k + 1], zth_v(edges[k + 1] - np.array(ts[: k + 1]), zt_t, zt_z, rthjc)))  # junction temperature at the end of this ramp step: base plus the superposed responses [degC]
+        tj_pk = max(tj_pk, tj)  # peak junction temperature so far [degC]
     tprev = T  # time of the last power step so far: the end of the ramp [s]
     for k in range(1, m + 1):
-        t1 = T + 1e-6 * (1e6 ** (k / m))
-        pss = i_des ** 2 * rds8(tj, rds10, g25, g175, norm)
+        t1 = T + 1e-6 * (1e6 ** (k / m))  # end time of this post-ramp step, log-spaced from 1 us after the ramp [s]
+        pss = i_des ** 2 * rds8(tj, rds10, g25, g175, norm)  # steady power at the design current, Rds(on) at the latest Tj [W]
         ts.append(tprev)
         dp.append(pss - pprev)
-        pprev = pss
-        tj = base + float(np.dot(dp, zth_v(t1 - np.array(ts), zt_t, zt_z, rthjc)))
-        tj_pk = max(tj_pk, tj)
-        tprev = t1
+        pprev = pss  # power of the step just added, for the next change [W]
+        tj = base + float(np.dot(dp, zth_v(t1 - np.array(ts), zt_t, zt_z, rthjc)))  # junction temperature at t1: base plus all superposed responses [degC]
+        tj_pk = max(tj_pk, tj)  # peak junction temperature so far [degC]
+        tprev = t1  # start time of the next step [s]
     return tj_pk, float(p_step.max())
 
 
@@ -236,7 +236,7 @@ def largest_pass(vbs, oks):
     for vb, ok in zip(vbs, oks):
         if not ok:
             break
-        last = vb
+        last = vb  # this grid voltage passes, so it is the largest passing one so far [V]
     return last
 
 
@@ -256,10 +256,10 @@ def tj_fault_end(i, z, tj0, rds10, g25, g175, norm):
     """Tj at the end of the fault: Tj = Tj0 + I^2 Z Rds8(Tj) (fixed point, damped). FET assumed fully enhanced (ESTIMATE)."""
     t = tj0  # first guess: the start temperature [degC]
     for _ in range(3000):
-        tn = tj0 + i * i * z * rds8(t, rds10, g25, g175, norm)
+        tn = tj0 + i * i * z * rds8(t, rds10, g25, g175, norm)  # next Tj estimate: start temperature plus I^2 Z Rds8 at the present Tj [degC]
         if tn > 2000.0 or abs(tn - t) < 1e-9:
             return tn
-        t = 0.5 * (t + tn)
+        t = 0.5 * (t + tn)  # damped update toward the new estimate [degC]
     return t
 
 
@@ -267,7 +267,7 @@ def i_fault_limit(z, tj0, tjmax, rds10, g25, g175, norm):
     """Fault current at which the Tj at the end of the fault reaches tjmax (bisection on tj_fault_end between 0 and 5000 A)."""
     lo, hi = 0.0, 5000.0
     for _ in range(100):
-        mid = 0.5 * (lo + hi)
+        mid = 0.5 * (lo + hi)  # bisection midpoint of the fault-current bracket [A]
         lo, hi = (mid, hi) if tj_fault_end(mid, z, tj0, rds10, g25, g175, norm) <= tjmax else (lo, mid)
     return lo
 
@@ -310,11 +310,11 @@ def windows(r1, r2, r3, f_lo, f_hi, uvr, uvf, ovr, ovf, i_en, i_ov):
     acc = {k: [None, None] for k in ("uvr", "uvf", "ovr", "ovf")}  # running (min, max) of each of the four trips [V]
     ths = {"uvr": ("u", uvr), "uvf": ("u", uvf), "ovr": ("o", ovr), "ovf": ("o", ovf)}  # which node and which threshold rows each trip uses
     for f in itertools.product((f_lo, f_hi), repeat=3):
-        r = (r1 * f[0], r2 * f[1], r3 * f[2])
+        r = (r1 * f[0], r2 * f[1], r3 * f[2])  # ladder resistors at this corner [ohm]
         for su, so in itertools.product((-1, 1), repeat=2):
             for name, (node, par) in ths.items():
                 for vth in par:
-                    v = trip_vin(vth, node, r, su * i_en, so * i_ov)
+                    v = trip_vin(vth, node, r, su * i_en, so * i_ov)  # bus voltage of this trip at this corner [V]
                     lo, hi = acc[name]
                     acc[name][0] = v if lo is None else np.minimum(lo, v)
                     acc[name][1] = v if hi is None else np.maximum(hi, v)
@@ -326,7 +326,7 @@ def pin_voltages(vbus, r_div, rf_lo, rf_hi, i_en, i_ov):
     Returns ((EN min, EN max), (OV min, OV max), largest R_top power, largest R_top voltage)."""
     vu, vo, pr = [], [], []
     for f in itertools.product((rf_lo, rf_hi), repeat=3):
-        r = tuple(x * y for x, y in zip(r_div, f))
+        r = tuple(x * y for x, y in zip(r_div, f))  # ladder resistors at this corner: each divider value times its factor [ohm]
         for su, so in itertools.product((-1, 1), repeat=2):
             a, b = nodes(vbus, *r, su * i_en, so * i_ov)
             vu.append(a)
@@ -342,8 +342,8 @@ def cap_factors(dielectric, tol_min, tol_max, tc_min, tc_max, ta_max, d_min, d_m
     coefficient is not printed, so the Table A drift row at -10 degC (d_min, d_max; unused for X7R) bounds the 5 to 25 degC
     segment (ESTIMATE: monotonic drift between the printed points assumed)."""
     if dielectric == "X7R":
-        lo = _GCM188.capacitance_worst_pct(1.0, tol_min, tc_min)
-        hi = _GCM188.capacitance_worst_pct(1.0, tol_max, tc_max)
+        lo = _GCM188.capacitance_worst_pct(1.0, tol_min, tc_min)  # X7R low factor: tolerance and the full-range tc [1]
+        hi = _GCM188.capacitance_worst_pct(1.0, tol_max, tc_max)  # X7R high factor: tolerance and the full-range tc [1]
         return lo, hi
     hot_lo = _GCM188.capacitance_worst_ppm(1.0, tol_min, tc_min, ta_max - 25.0)  # C0G low factor at the hot end: tolerance and coefficient [1]
     hot_hi = _GCM188.capacitance_worst_ppm(1.0, tol_max, tc_max, ta_max - 25.0)  # C0G high factor at the hot end [1]

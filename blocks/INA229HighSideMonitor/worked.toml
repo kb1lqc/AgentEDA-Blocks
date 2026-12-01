@@ -3,6 +3,7 @@
 # produced by running the function (tools/eq_worked.py); `check` fails when a card does not reproduce.
 
 [fs_error]
+relative_to = "i_true"
 purpose = "Current error of the INA229 chain with shunt and INA229 at one ambient: how far the reading is from the true current because of the shunt (tolerance, TCR, SHUNT_CAL rounding) and the INA229 (gain, offset). The design needs it for the power error and the error-vs-temperature sampling."
 case = "fs_uncal_error"
 compare = "Units A, sign measured minus true (positive reads high). Compare the two budget lines with the cited rows: the shunt line is about i_true x (tolerance + TCR x dT), the INA229 line about i_true x gain + offset / r_nom."
@@ -41,6 +42,7 @@ expect = "0.0"
 text = "With a perfect shunt and a perfect INA229 at the reference temperature there is nothing to add."
 
 [fs_error_sh]
+relative_to = "i_true"
 purpose = "Same current error as fs_error, but the shunt resistance is taken at its self-heated element temperature while the INA229 stays at ambient. The design needs it because the shunt runs hotter than the board at full current."
 case = "fs_uncal_error"
 compare = "Units A, sign measured minus true. The shunt line grows with the element temperature through the TCR, the INA229 line follows ambient. ESTIMATE: the element temperature comes from the derating curve."
@@ -117,6 +119,7 @@ expect = "i_true"
 text = "With a perfect shunt and INA229 the reading equals the true current."
 
 [fs_uncal_error]
+relative_to = "i_true"
 purpose = "Uncalibrated beginning-of-life current error: the meas_i reading minus the true current. It is the reported worst-case error of the uncalibrated design at full scale."
 case = "fs_uncal_error"
 compare = "Units A, sign measured minus true. This is the recorded worst corner; compare it with the reported uncalibrated full-scale error (values.json err_fs_uncal_pct)."
@@ -155,6 +158,7 @@ expect = "0.0"
 text = "With a perfect shunt and INA229 the reading equals the true current, so the error is zero."
 
 [fs_cal_error]
+relative_to = "i_true"
 purpose = "Calibrated beginning-of-life current error after a one-point gain calibration at the cal current: shows what one gain removes and what remains. It is the reported worst-case error of the calibrated design."
 case = "fs_cal_error"
 compare = "Units A, sign measured minus true. The gain absorbs tolerance, solder shift, GSERR and SHUNT_CAL rounding; what remains is e_ref, the TCR between the two element temperatures, the INA229 drift against cal_ta and the offset away from the cal point. Both readings are meas_i results."
@@ -200,7 +204,39 @@ set = { tau = 0.0, alpha = 0.0, s_abs = 0.0, t_cal = 25.0, t_sh = 25.0, t_amb = 
 expect = "0.0"
 text = "With a perfect shunt and INA229, a perfect reference and no quantisation the gain is exactly 1 and the error is zero."
 
+[fs_cal_error.alone]
+base = { tau = 0.0, alpha = 0.0, s_abs = 0.0, gserr = 0.0, gs_drift = 0.0, vos25 = 0.0, vos_drift = 0.0, e_ref = 0.0, q_cal = 0.0, t_cal = 25.0, t_sh = 25.0, t_amb = 25.0, cal_ta = 25.0 }
+text = "Read the first three rows as a check on the claim: the one gain removes shunt tolerance, solder shift and INA229 gain error, so each alone leaves about zero (rounding noise). The rest is what stays. The rows do not add exactly to the result because the terms act on each other through the gain."
+[[fs_cal_error.alone.term]]
+label = "Shunt tolerance (removed by the gain)"
+keep = ["tau"]
+[[fs_cal_error.alone.term]]
+label = "Solder-heat shift (removed by the gain)"
+keep = ["s_abs"]
+[[fs_cal_error.alone.term]]
+label = "INA229 gain error at 25 degC (removed by the gain)"
+keep = ["gserr"]
+[[fs_cal_error.alone.term]]
+label = "Shunt TCR between the cal and operating element temperatures"
+keep = ["alpha", "t_cal", "t_sh"]
+[[fs_cal_error.alone.term]]
+label = "INA229 gain drift between cal ambient and operating ambient"
+keep = ["gs_drift", "t_amb", "cal_ta"]
+[[fs_cal_error.alone.term]]
+label = "INA229 offset at 25 degC (zero in this case only because i_true equals cal_i; it grows away from the cal point)"
+keep = ["vos25"]
+[[fs_cal_error.alone.term]]
+label = "INA229 offset drift between cal ambient and operating ambient"
+keep = ["vos_drift", "t_amb", "cal_ta"]
+[[fs_cal_error.alone.term]]
+label = "Calibration reference accuracy e_ref"
+keep = ["e_ref"]
+[[fs_cal_error.alone.term]]
+label = "1 LSB of the reading at the cal point"
+keep = ["q_cal"]
+
 [vbus_error]
+relative_to = "v_true"
 purpose = "Bus-voltage measurement error of the INA229: gain error and drift, offset and drift, and the supply (PSRR) term. The design needs it for the bus-voltage accuracy table."
 case = "fs_uncal_error"
 compare = "Units V, sign measured minus true. At 24 V the gain term is about v_true x gberr and the offset term is vos_bus; drift adds both at the hot end."
