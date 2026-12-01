@@ -30,9 +30,11 @@ Step purposes are the trailing comments of the function body: `name = expr  # pl
 
 import ast
 import html
+import inspect
 import math
 import re
 import sys
+import textwrap
 import tomllib
 from pathlib import Path
 
@@ -60,20 +62,43 @@ def num(v):
 _COMMENT = re.compile(r"#\s*(.*?)\s*(?:\[([^\]]*)\])?\s*$")
 
 
+def _walk(body, ctx=()):
+    """(statement, enclosing control-flow kinds) in source order, descending into loops, branches, with and try."""
+    for st in body:
+        yield st, ctx
+        if isinstance(st, (ast.For, ast.AsyncFor, ast.While)):
+            kind = "loop"
+        elif isinstance(st, ast.If):
+            kind = "branch"
+        elif isinstance(st, (ast.With, ast.Try)):
+            kind = "block"
+        else:
+            continue
+        for field in ("body", "orelse", "finalbody"):
+            yield from _walk(getattr(st, field, []), ctx + (kind,))
+        for h in getattr(st, "handlers", []):
+            yield from _walk(h.body, ctx + (kind,))
+
+
 def parse_steps(src):
-    """[{name, expr, node, words, unit}] for every `name = expr  # words [unit]` statement in the top level of the first
-    function in src (dedented source), in order. A statement without a comment gets empty words."""
+    """[{name, expr, node, words, unit, lineno, end_lineno, ctx}] for every `name = expr  # words [unit]` statement of
+    the first function in src (dedented source), in source order: at the top level and inside loops and branches (ctx
+    names the enclosing kinds; a lambda assigned inside one is a definition, not a step). A statement without a comment
+    gets empty words."""
     tree = ast.parse(src)
     fn = tree.body[0]
     lines = src.splitlines()
     out = []
-    for st in fn.body:
+    for st, ctx in _walk(fn.body):
         if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+            if ctx and isinstance(st.value, ast.Lambda):
+                continue
             line = lines[st.end_lineno - 1]
             tail = line[st.end_col_offset:]
             m = _COMMENT.search(tail) if "#" in tail else None
             out.append({"name": st.targets[0].id, "expr": ast.unparse(st.value), "node": st.value,
-                        "words": m.group(1) if m else "", "unit": (m.group(2) or "") if m else ""})
+                        "words": m.group(1) if m else "", "unit": (m.group(2) or "") if m else "",
+                        "lineno": st.lineno, "end_lineno": st.end_lineno, "ctx": ctx})
     return out, fn
 
 
@@ -125,6 +150,81 @@ def trace_locals(fn, kwargs):
     finally:
         sys.settrace(outer)
     return result, got.get("locals", {})
+
+
+MAX_OPEN = 3  # levels of callees shown under a step (fs_cal_error -> meas_i -> library function)
+
+
+def _own_code(code):
+    """A function of this project or the library (not the standard library or an installed package)."""
+    f = code.co_filename
+    return f.endswith(".py") and "site-packages" not in f and not f.startswith(sys.base_prefix) and "<" not in f
+
+
+def trace_run(fn, kwargs):
+    """(result, locals of fn at its return, [call node], states) from one run of fn(**kwargs).
+    A call node is {code, name, args, line, locals, result, children, count}: a Python function of this project or the
+    library that fn called (and, inside it, the ones it called, MAX_OPEN levels), with its arguments, its locals at
+    return and its result. A function called again from the same line (a loop) is recorded once, for its LAST call,
+    with `count` the number of calls.
+    states = {"arrive": {line: locals just before that line last ran}, "after": {line: locals just after it last ran},
+    "hits": {line: times it ran}}, for the lines of fn itself: the numbers of a statement as it was in its last pass."""
+    top, got, stack, calls, seen = fn.__code__, {}, [], [], {}
+    arrive, after, hits, prev, topf = {}, {}, {}, [None], [None]
+    outer = sys.gettrace()
+
+    def local(frame, event, arg):
+        if frame is topf[0]:
+            if event == "line":
+                snap = dict(frame.f_locals)
+                if prev[0] is not None:
+                    after[prev[0]] = snap
+                arrive[frame.f_lineno] = snap
+                hits[frame.f_lineno] = hits.get(frame.f_lineno, 0) + 1
+                prev[0] = frame.f_lineno
+            elif event == "return":
+                snap = dict(frame.f_locals)
+                if prev[0] is not None:
+                    after[prev[0]] = snap
+                got["locals"], got["result"] = snap, arg
+        elif event == "return" and stack and stack[-1]["frame"] is frame:
+            node = stack.pop()
+            node["locals"], node["result"] = dict(frame.f_locals), arg
+            del node["frame"]
+        return local
+
+    def glob(frame, event, arg):
+        if frame.f_code is top and "locals" not in got and not stack and topf[0] is None:
+            topf[0] = frame
+            return local
+        back = frame.f_back
+        if len(stack) >= MAX_OPEN - 1 or not _own_code(frame.f_code) or back is None:
+            return None
+        if back is topf[0] and not stack:
+            parent = calls
+        elif stack and back is stack[-1]["frame"]:
+            parent = stack[-1]["children"]
+        else:
+            return None
+        key = (id(parent), back.f_lineno, frame.f_code)
+        old = seen.get(key)
+        if old is not None:  # the same call site again (a loop): this call replaces the earlier one
+            parent[:] = [x for x in parent if x is not old]
+        node = {"frame": frame, "code": frame.f_code, "name": frame.f_code.co_name, "args": dict(frame.f_locals),
+                "line": back.f_lineno, "children": [], "locals": {}, "result": None,
+                "count": (old["count"] if old is not None else 0) + 1}
+        frame.f_trace_lines = False  # a callee needs its return event only
+        seen[key] = node
+        parent.append(node)
+        stack.append(node)
+        return local
+
+    sys.settrace(glob)
+    try:
+        result = fn(**kwargs)
+    finally:
+        sys.settrace(outer)
+    return result, got.get("locals", {}), calls, {"arrive": arrive, "after": after, "hits": hits}
 
 
 # ---------------------------------------------------------------- sidecar
@@ -195,6 +295,92 @@ def close(a, b):
     return abs(a - b) <= REL * max(abs(a), abs(b), 1e-300) or abs(a - b) <= 1e-15
 
 
+def _return_node(fdef):
+    return next((st.value for st in fdef.body if isinstance(st, ast.Return) and st.value is not None), None)
+
+
+def _args_text(args):
+    return ", ".join(f"{k}={num(v)}" for k, v in args.items() if isinstance(v, (int, float)) and not isinstance(v, bool))
+
+
+def open_calls(node_list, steps_span, depth):
+    """Rows for the callees in node_list that sit on the lines of one step (steps_span = (first, last) file lines)."""
+    out = []
+    for c in node_list:
+        if steps_span[0] <= c["line"] <= steps_span[1]:
+            out += callee_rows(c, depth)
+    return out
+
+
+def callee_rows(c, depth):
+    """Indented rows of one called function: a header (what it is, what it was given), its own steps with the numbers
+    it ran with, and its return expression; callees of its own follow the step that calls them."""
+    code = c["code"]
+    try:
+        src = textwrap.dedent("".join(inspect.getsourcelines(code)[0]))
+        if not isinstance(ast.parse(src).body[0], ast.FunctionDef):
+            raise ValueError("not a plain def (a lambda or an assignment)")
+        steps, fdef = parse_steps(src)
+    except (OSError, SyntaxError, IndexError, ValueError):
+        return [{"kind": "call", "depth": depth, "name": c["name"], "words": "(not opened: no plain function source)", "unit": "",
+                 "subst": _args_text(c["args"]), "value": c["result"]}]
+    doc = (ast.get_docstring(fdef) or "").strip().splitlines()
+    values = {k: v for k, v in c["locals"].items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    base = code.co_firstlineno - 1  # file line of a source line n is base + n
+    again = f" [called {c['count']} times from this line; the last call is shown]" if c.get("count", 1) > 1 else ""
+    rows = [{"kind": "call", "depth": depth, "name": c["name"], "words": (doc[0] if doc else "") + again,
+             "unit": "", "subst": _args_text(c["args"]), "value": c["result"]}]
+    used = set()
+    assigned = {}
+    for st in steps:
+        assigned[st["name"]] = assigned.get(st["name"], 0) + 1
+    for st in steps:
+        if st["ctx"]:  # a loop or branch inside a callee: the callee's own card shows it
+            continue
+        span = (base + st["node"].lineno, base + st["node"].end_lineno)
+        words = st["words"] + (" [name assigned again later: final value]" if assigned[st["name"]] > 1 else "")
+        rows.append({"kind": "step", "depth": depth, "name": st["name"], "words": words, "unit": st["unit"],
+                     "expr": st["expr"], "subst": substituted(st["node"], values), "value": c["locals"].get(st["name"])})
+        rows += open_calls(c["children"], span, depth + 1)
+        used |= {id(k) for k in c["children"] if span[0] <= k["line"] <= span[1]}
+    rn = _return_node(fdef)
+    if rn is not None:
+        rows.append({"kind": "ret", "depth": depth, "name": "returns", "words": "", "unit": "", "expr": ast.unparse(rn),
+                     "subst": substituted(rn, values), "value": c["result"]})
+    for k in c["children"]:  # a call in the return line (or a line that is no named step)
+        if id(k) not in used:
+            rows += callee_rows(k, depth + 1)
+    return rows
+
+
+def alone_rows(fn, args, spec_alone, result):
+    """([row], [problem]) for the 'error with only this term' table: fn run with every input named in `base` at its
+    perfect value except the ones a term keeps. Rows: label, kept inputs, value."""
+    problems, rows = [], []
+    base, terms = spec_alone.get("base", {}), spec_alone.get("term", [])
+    for k in base:
+        if k not in args:
+            problems.append(f"alone: base names '{k}', which is not an input")
+    for t in terms:
+        for k in t.get("keep", []):
+            if k not in base:
+                problems.append(f"alone: term '{t.get('label', '?')}' keeps '{k}', which base does not set")
+    if problems:
+        return [], problems
+    for t in terms:
+        a2 = {**args, **{k: v for k, v in base.items() if k not in t.get("keep", [])}}
+        try:
+            v = fn(**a2)
+        except Exception as ex:
+            problems.append(f"alone: term '{t.get('label', '?')}': {type(ex).__name__}: {ex}")
+            continue
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            problems.append(f"alone: term '{t.get('label', '?')}' gives a non-number")
+            continue
+        rows.append({"label": t.get("label", ""), "keep": list(t.get("keep", [])), "value": v})
+    return rows, problems
+
+
 def model(eq, fn, spec, case_args, load_part, defaults=None):
     """The data of one worked card, or (None, [problems]). Everything numeric comes from running fn."""
     import inspect
@@ -208,16 +394,40 @@ def model(eq, fn, spec, case_args, load_part, defaults=None):
     problems += p2
     if problems:
         return None, problems
-    result, loc = trace_locals(fn, args)
+    sym0 = eq.record.get("symbols", {}).get("result", {})
+    result, loc, calls, states = trace_run(fn, args)
     steps, fdef = parse_steps(eq.src)
-    values = {**args, **{k: v for k, v in loc.items() if isinstance(v, (int, float))}}
-    values = {k: v for k, v in values.items() if isinstance(v, (int, float))}
-    rows = [{"name": s["name"], "words": s["words"], "unit": s["unit"], "expr": s["expr"],
-             "subst": substituted(s["node"], values), "value": loc.get(s["name"])} for s in steps]
+    base_line = fn.__code__.co_firstlineno - 1
+    numeric = lambda d: {k: v for k, v in d.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}  # noqa: E731
+    values = numeric(loc)  # the locals at the return: what the return expression is evaluated with
+    rows, spans = [], []
+    for s in steps:
+        a, b = base_line + s["lineno"], base_line + s["end_lineno"]
+        spans.append((a, b))
+        pre = states["arrive"].get(a)  # the locals just before this statement last ran
+        post = next((states["after"][k] for k in range(b, a - 1, -1) if k in states["after"]), None)  # and just after
+        reached = pre is not None and post is not None and s["name"] in post
+        nest = s["ctx"][-1] if s["ctx"] else ""
+        runs = states["hits"].get(a, 0)
+        again = f" (last of {runs} passes)" if nest == "loop" and runs > 1 else (
+            " (in a loop)" if nest == "loop" else (" (in a branch)" if nest == "branch" else ""))
+        rows.append({"kind": "step", "depth": 0, "name": s["name"], "words": s["words"], "unit": s["unit"],
+                     "expr": s["expr"], "nest": nest, "reached": reached, "runs": runs,
+                     "subst": substituted(s["node"], numeric(pre)) if reached else "(not reached in this case)",
+                     "value": post.get(s["name"]) if reached else None, "note": again})
+    flat = []  # the steps with the called functions opened under the step that calls them
+    placed = set()
+    for r, (a, b) in zip(rows, spans):
+        flat.append(r)
+        flat += open_calls(calls, (a, b), 1)
+        placed |= {id(c) for c in calls if a <= c["line"] <= b}
+    for c in calls:  # a call in the return line or in a statement that is no named step: shown after the steps
+        if id(c) not in placed:
+            flat += callee_rows(c, 1)
     for r in rows:
         if not r["words"]:
             problems.append(f"step '{r['name']}' needs a `# words [unit]` comment")
-        elif r["name"] not in loc:
+        elif not r["reached"] and not r["nest"]:
             problems.append(f"step '{r['name']}' was not reached in the case")
     budget = []
     for name in spec.get("budget", []):
@@ -228,6 +438,34 @@ def model(eq, fn, spec, case_args, load_part, defaults=None):
             budget.append(row)
     if budget and not close(sum(r["value"] for r in budget), result):
         problems.append(f"budget {num(sum(r['value'] for r in budget))} does not add up to the result {num(result)}")
+    if "error" in str(sym0.get("meaning", "")).lower():
+        rn = _return_node(fdef)
+        plain = (ast.Name, ast.Constant, ast.Subscript)
+        ok_shape = isinstance(rn, ast.Name) or (isinstance(rn, ast.BinOp) and isinstance(rn.op, (ast.Add, ast.Sub))
+                                                and isinstance(rn.left, plain) and isinstance(rn.right, plain))
+        if not ok_shape:
+            problems.append("the result is an error, so the return must be a plain difference or sum of two named quantities "
+                            f"(`measured - true`), not `{ast.unparse(rn) if rn is not None else ''}`: name the "
+                            "quantity being compared as a step so the card shows it")
+    is_error = "error" in str(sym0.get("meaning", "")).lower() and sym0.get("unit", "") not in ("1", "")
+    if is_error and not spec.get("relative_to"):
+        problems.append("worked.toml: the result is an error, so the card needs relative_to = \"<input>\" "
+                        "(the result as a percent of that input; spec: Worked cards, The result in context)")
+    if calls and not any(r.get("depth", 0) > 0 for r in flat):
+        problems.append("the run called other functions but none is opened on the card")
+    relative = None
+    if spec.get("relative_to"):
+        ref = args.get(spec["relative_to"])
+        if not isinstance(ref, (int, float)) or isinstance(ref, bool) or ref == 0 or not isinstance(result, (int, float)):
+            problems.append(f"relative_to '{spec['relative_to']}' is not a non-zero number input of a numeric result")
+        else:
+            relative = {"of": spec["relative_to"], "of_value": ref, "pct": 100.0 * result / ref}
+    alone = None
+    if spec.get("alone"):
+        a_rows, a_probs = alone_rows(fn, args, spec["alone"], result)
+        problems += a_probs
+        if not a_probs:
+            alone = {"rows": a_rows, "sum": sum(r["value"] for r in a_rows), "text": spec["alone"].get("text", "")}
     sanity = None
     s = spec.get("sanity")
     if s is not None:
@@ -250,7 +488,8 @@ def model(eq, fn, spec, case_args, load_part, defaults=None):
     inputs = [{"name": p, "meaning": sym.get(p, {}).get("meaning", ""), "unit": sym.get(p, {}).get("unit", ""),
                "value": args[p], "source": srcs[p]["source"]} for p in params if p in args]
     return {"purpose": spec["purpose"], "compare": spec["compare"], "omitted": spec.get("omitted", ""), "inputs": inputs,
-            "steps": rows, "budget": budget, "result": result, "return_expr": return_expr(fdef),
+            "steps": flat, "budget": budget, "relative": relative, "alone": alone,
+            "return_subst": (substituted(_return_node(fdef), values) if _return_node(fdef) is not None else ""), "result": result, "return_expr": return_expr(fdef),
             "result_unit": sym.get("result", {}).get("unit", ""), "result_meaning": sym.get("result", {}).get("meaning", ""),
             "sanity": sanity, "case": spec.get("case", "")}, problems
 
@@ -267,6 +506,60 @@ def _row(cells, head=False):
     return "<tr>" + "".join(f"<{tag}>{html.escape(str(c))}</{tag}>" for c in cells) + "</tr>"
 
 
+def _ret_text(m):
+    """The return expression, then the same with the numbers in, when they differ."""
+    a, b = m["return_expr"], m.get("return_subst", "")
+    return f"{a}  =  {b}" if b and b != a else a
+
+
+def _label(r, md=False):
+    """Name cell of a step row: indented with arrows by depth; a called function reads 'inside <name>'."""
+    pad = "\u2003" * max(r.get("depth", 0) - 1, 0) + ("\u21b3 " if r.get("depth", 0) else "")
+    if r.get("kind") == "call":
+        return pad + ("inside `" + r["name"] + "`" if md else "inside " + r["name"])
+    if r.get("kind") == "ret":
+        return pad + "returns"
+    return pad + (f"`{r['name']}`" if md else r["name"]) + r.get("note", "")
+
+
+def _context_html(m):
+    h = html.escape
+    out = []
+    rel = m.get("relative")
+    if rel:
+        out.append(f"<p><b>In context.</b> The result is <b>{rel['pct']:.4g} %</b> of {h(rel['of'])} "
+                   f"({h(num(rel['of_value']))}).</p>")
+    al = m.get("alone")
+    if al:
+        out.append("<p><b>Each term alone</b> (the function run with every other imperfection at its perfect value):</p><table>"
+                   + _row(["term", "inputs kept", "error alone", "unit"], True)
+                   + "".join(_row([r["label"], ", ".join(r["keep"]), num(r["value"]), m["result_unit"]]) for r in al["rows"])
+                   + _row(["sum of the rows", "", num(al["sum"]), m["result_unit"]])
+                   + _row(["all together (the result)", "", num(m["result"]), m["result_unit"]])
+                   + _row(["difference (terms interacting)", "", num(m["result"] - al["sum"]), m["result_unit"]]) + "</table>")
+        if al["text"]:
+            out.append(f'<p class="mut">{h(al["text"])}</p>')
+    return out
+
+
+def _context_markdown(m):
+    out = []
+    rel = m.get("relative")
+    if rel:
+        out += [f"In context. The result is **{rel['pct']:.4g} %** of {rel['of']} ({num(rel['of_value'])}).", ""]
+    al = m.get("alone")
+    if al:
+        out += ["Each term alone (the function run with every other imperfection at its perfect value):", "",
+                "| term | inputs kept | error alone | unit |", "|---|---|---|---|"]
+        out += [f"| {r['label']} | {', '.join(r['keep'])} | {num(r['value'])} | {m['result_unit']} |" for r in al["rows"]]
+        out += [f"| sum of the rows | | {num(al['sum'])} | {m['result_unit']} |",
+                f"| all together (the result) | | {num(m['result'])} | {m['result_unit']} |",
+                f"| difference (terms interacting) | | {num(m['result'] - al['sum'])} | {m['result_unit']} |", ""]
+        if al["text"]:
+            out += [al["text"], ""]
+    return out
+
+
 def worked_html(m):
     """HTML of the worked part of a card (purpose, case inputs, steps, sanity, what to compare)."""
     h = html.escape
@@ -275,9 +568,11 @@ def worked_html(m):
     out.append(f"<p><b>Case</b> (the reference instance; every value below comes from running the function).{src}</p>")
     out.append("<table>" + _row(["input", "meaning", "value", "unit", "source"], True) + "".join(
         _row([i["name"], i["meaning"], num(i["value"]), i["unit"], i["source"]]) for i in m["inputs"]) + "</table>")
-    out.append("<p><b>Steps</b>, top to bottom:</p><table>" + _row(["step", "what it does", "with the numbers", "value", "unit"], True)
-               + "".join(_row([r["name"], r["words"], r["subst"], num(r["value"]), r["unit"]]) for r in m["steps"])
-               + _row(["result", m["result_meaning"], m["return_expr"], num(m["result"]), m["result_unit"]]) + "</table>")
+    out.append("<p><b>Steps</b>, top to bottom (a called function is opened, indented, under the step that calls it):</p><table>"
+               + _row(["step", "what it does", "with the numbers", "value", "unit"], True)
+               + "".join(_row([_label(r), r["words"], r["subst"], num(r["value"]), r["unit"]]) for r in m["steps"])
+               + _row(["result", m["result_meaning"], _ret_text(m), num(m["result"]), m["result_unit"]]) + "</table>")
+    out += _context_html(m)
     if m["budget"]:
         out.append("<p><b>Error budget</b> (add it up by hand):</p><table>" + _row(["source", "value", "unit"], True)
                    + "".join(_row([r["words"], num(r["value"]), r["unit"]]) for r in m["budget"])
@@ -301,8 +596,9 @@ def worked_markdown(m):
            "| input | meaning | value | unit | source |", "|---|---|---|---|---|"]
     out += [f"| `{i['name']}` | {cell(i['meaning'])} | {num(i['value'])} | {cell(i['unit'])} | {cell(i['source'])} |" for i in m["inputs"]]
     out += ["", "Steps, top to bottom:", "", "| step | what it does | with the numbers | value | unit |", "|---|---|---|---|---|"]
-    out += [f"| `{r['name']}` | {cell(r['words'])} | `{cell(r['subst'])}` | {num(r['value'])} | {cell(r['unit'])} |" for r in m["steps"]]
-    out += [f"| **result** | {cell(m['result_meaning'])} | `{cell(m['return_expr'])}` | **{num(m['result'])}** | {cell(m['result_unit'])} |", ""]
+    out += [f"| {cell(_label(r, md=True))} | {cell(r['words'])} | `{cell(r['subst'])}` | {num(r['value'])} | {cell(r['unit'])} |" for r in m["steps"]]
+    out += [f"| **result** | {cell(m['result_meaning'])} | `{cell(_ret_text(m))}` | **{num(m['result'])}** | {cell(m['result_unit'])} |", ""]
+    out += _context_markdown(m)
     if m["budget"]:
         out += ["Error budget:", "", "| source | value | unit |", "|---|---|---|"]
         out += [f"| {cell(r['words'])} | {num(r['value'])} | {cell(r['unit'])} |" for r in m["budget"]]

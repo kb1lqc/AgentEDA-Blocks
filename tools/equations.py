@@ -327,6 +327,8 @@ NEW_BLOCK_WORKED = (
     "# compare = \"units, sign, the one or two cited numbers that drive the result\"\n"
     "# omitted = \"terms cut because they are zero or negligible here\"\n"
     "# budget  = [\"step\", ...]                                      # optional: steps that add up to the result\n"
+    "# relative_to = \"<arg>\"                                       # the result as a % of this input; REQUIRED when the result is an error\n"
+    "# [<fn>.alone] base = {{...}}, [[<fn>.alone.term]] label, keep   # optional: each error term run alone (spec: In context)\n"
     "# [<fn>.inputs.<arg>]        only to override: source, from (case arg), row (library row), value (typed, labelled)\n"
     "# [<fn>.sanity]\n"
     "# set = {{ arg = 0.0 }}  ;  expect = \"python expression over the inputs\"  ;  text = \"what a person can verify by hand\"\n")
@@ -947,8 +949,11 @@ class Repo:
             return card + cases
         tick = self.TICK_LABEL.search(card)
         rest = self.TICK_LABEL.sub("", card[head.end():])
-        return (head.group(1) + "\n" + eq_worked.worked_html(m) + "\n" + (tick.group(0) if tick else "")
-                + "\n<details><summary>Details: formula, symbols, cite, source, calls, cases</summary>\n" + rest + cases + "</details>")
+        formulas = [self.eqlib._tex(x, True) for x in eq.record.get("latex", []) if isinstance(x, str)]
+        for f in formulas:  # the equation itself leads the card; the symbol table, cite and source stay under Details
+            rest = rest.replace(f, "", 1)
+        return (head.group(1) + "\n" + "".join(formulas) + "\n" + eq_worked.worked_html(m) + "\n" + (tick.group(0) if tick else "")
+                + "\n<details><summary>Details: symbols, cite, source, calls, cases</summary>\n" + rest + cases + "</details>")
 
     def page_html(self, title, block):
         e = self.eqlib
@@ -1029,10 +1034,20 @@ class Repo:
             while body and not body[-1].strip():
                 body.pop()
             m = self.worked.get(eq.id) if eq else None
-            if m:  # worked part first, then the formula, symbols, cite and source folded under Details
+            if m:  # the equation, then the worked part; symbols, cite and source folded under Details
                 at = next((i for i, x in enumerate(body) if x.strip()), 0) + 1
-                body = body[:at] + [""] + eq_worked.worked_markdown(m) + ["<details><summary>Details: formula, symbols, cite, "
-                                                                           "source, calls, cases</summary>", ""] + body[at:] + [""]
+                math, i = [], at
+                while i < len(body):  # the `$$ ... $$` blocks that follow the id line
+                    if not body[i].strip():
+                        i += 1
+                    elif body[i].strip() == "$$" and "$$" in [x.strip() for x in body[i + 1:]]:
+                        j = next(k for k in range(i + 1, len(body)) if body[k].strip() == "$$")
+                        math += body[i:j + 1] + [""]
+                        i = j + 1
+                    else:
+                        break
+                body = (body[:at] + [""] + math + eq_worked.worked_markdown(m)
+                        + ["<details><summary>Details: symbols, cite, source, calls, cases</summary>", ""] + body[i:] + [""])
             out += [("#" + first) if demote else first] + body + [""]
             for n, st, src in (getattr(eq, "private_src", []) if eq else []):
                 out += [f"Private helper `{n}` (`{eq.py.name}:{st}-{st + len(src.splitlines()) - 1}`, hashed into this equation):", "",
@@ -1090,6 +1105,8 @@ def cmd_check(a):
         print("  " + f)
     if len(fails) > SHOWN:
         print(f"  ... {len(fails) - SHOWN} more" + (f" (full list: {a.log})" if a.log else " (use --log FILE)"))
+    for n in notes:
+        print("  note: " + n)
     return 0 if ok else 1
 
 

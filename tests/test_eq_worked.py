@@ -3,6 +3,7 @@
 import datetime
 import importlib.util
 import inspect
+import math
 import os
 import sys
 import textwrap
@@ -34,7 +35,7 @@ CASE = {"i": 6.0, "r": 0.01, "tol": 0.005, "off": 1e-6}
 
 
 def spec(**kw):
-    base = {"purpose": "p", "compare": "c", "budget": ["gain_error", "offset_error"],
+    base = {"purpose": "p", "compare": "c", "relative_to": "i", "budget": ["gain_error", "offset_error"],
             "inputs": {k: {"source": f"design choice: {k}"} for k in CASE},
             "sanity": {"set": {"tol": 0.0, "off": 0.0}, "expect": "0.0", "text": "perfect parts give nothing"}}
     base.update(kw)
@@ -102,6 +103,243 @@ class Model(unittest.TestCase):
         m, problems = build(sp)
         self.assertEqual(problems, [])
         self.assertEqual({i["name"]: i["value"] for i in m["inputs"]}["tol"], 0.01)
+
+
+def _inner(x, k):
+    """Scale x and add one."""
+    y = x * k  # scaled value [A]
+    return y + 1.0
+
+
+def _mid(x, k):
+    z = _inner(x, k)  # inner result [A]
+    return z
+
+
+def _deep(x, k):
+    w = _mid(x, k)  # mid result [A]
+    return w
+
+
+def _outer(i, k):
+    """Outer."""
+    a = _inner(i, k) * 2.0  # twice the inner result [A]
+    b = math.sqrt(4.0)  # a standard-library call is never opened [1]
+    return a + b
+
+
+OUTER_SRC = inspect.getsource(_outer)
+OUTER_EQ = SimpleNamespace(src=OUTER_SRC, record={"symbols": {"result": {"meaning": "out", "unit": "A"}}})
+OUTER_CASE = {"i": 6.0, "k": 2.0}
+
+
+def outer_spec(**kw):
+    base = {"purpose": "p", "compare": "c", "inputs": {k: {"source": f"design choice: {k}"} for k in OUTER_CASE},
+            "sanity": {"set": {"i": 0.0}, "expect": "2.0 * 1.0 + 2.0", "text": "zero in, one-times-two plus two out"}}
+    base.update(kw)
+    return base
+
+
+def _looped(i, k):
+    """Calls one function from a loop."""
+    acc = 0.0  # running total [A]
+    for n in range(5):
+        acc += _inner(i + n, k)
+    return acc
+
+
+LOOP_EQ = SimpleNamespace(src=inspect.getsource(_looped), record={"symbols": {"result": {"meaning": "out", "unit": "A"}}})
+
+
+def _reassign(a):
+    x = a * 2.0  # first value [A]
+    x = x + 1.0  # second value [A]
+    return x
+
+
+def _iter(a):
+    x = a  # start [A]
+    for _ in range(4):
+        x = x / 2.0  # halved on each pass [A]
+    return x
+
+
+def _branchy(a, flag):
+    if flag:
+        b = a + 1.0  # taken only when the flag is set [A]
+    return a
+
+
+def _shaped(i, k):
+    a = i * k  # scaled [A]
+    b = i  # copy [A]
+    return a * 2.0 - b
+
+
+_E = {"symbols": {"result": {"meaning": "out", "unit": "A"}}}
+RE_EQ = SimpleNamespace(src=inspect.getsource(_reassign), record=_E)
+IT_EQ = SimpleNamespace(src=inspect.getsource(_iter), record=_E)
+BR_EQ = SimpleNamespace(src=inspect.getsource(_branchy), record=_E)
+
+
+class OpenCalls(unittest.TestCase):
+    def test_trace_records_the_callee_with_args_locals_and_result_but_not_stdlib(self):
+        result, loc, calls, _ = W.trace_run(_outer, OUTER_CASE)
+        self.assertEqual(result, 28.0)
+        self.assertEqual([c["name"] for c in calls], ["_inner"])
+        c = calls[0]
+        self.assertEqual(c["args"], {"x": 6.0, "k": 2.0})
+        self.assertEqual((c["locals"]["y"], c["result"]), (12.0, 13.0))
+        self.assertEqual(loc["a"], 26.0)
+
+    def test_callees_are_recorded_two_levels_deep_and_no_further(self):
+        _, _, calls, _ = W.trace_run(_deep, {"x": 1.0, "k": 2.0})
+        self.assertEqual([c["name"] for c in calls], ["_mid"])
+        self.assertEqual([c["name"] for c in calls[0]["children"]], ["_inner"])
+        self.assertEqual(calls[0]["children"][0]["children"], [])
+
+    def test_trace_does_not_leave_a_tracer_behind(self):
+        W.trace_run(_outer, OUTER_CASE)
+        self.assertIsNone(sys.gettrace())
+
+    def test_card_opens_the_call_under_its_step_in_order(self):
+        m, probs = W.model(OUTER_EQ, _outer, outer_spec(), OUTER_CASE, lambda n: None)
+        self.assertEqual(probs, [])
+        got = [(r["depth"], r["kind"], r["name"]) for r in m["steps"]]
+        self.assertEqual(got, [(0, "step", "a"), (1, "call", "_inner"), (1, "step", "y"), (1, "ret", "returns"),
+                               (0, "step", "b")])
+        y = m["steps"][2]
+        self.assertEqual((y["subst"], y["value"], y["words"]), ("6 * 2", 12.0, "scaled value"))
+        self.assertEqual(m["steps"][1]["words"], "Scale x and add one.")
+        self.assertIn("x=6", m["steps"][1]["subst"])
+
+    def test_rendered_page_shows_the_opened_call_indented(self):
+        m, _ = W.model(OUTER_EQ, _outer, outer_spec(), OUTER_CASE, lambda n: None)
+        self.assertIn("inside _inner", W.worked_html(m))
+        self.assertIn("\u21b3 inside `_inner`", "\n".join(W.worked_markdown(m)))
+
+    def test_a_loop_calling_one_function_is_opened_once_for_its_last_call_and_counted(self):
+        _, _, calls, _ = W.trace_run(_looped, OUTER_CASE)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual((calls[0]["count"], calls[0]["args"]["x"]), (5, 10.0))  # the LAST call (n = 4), five in all
+        sp = outer_spec(sanity={"set": {"i": 0.0}, "expect": "25.0", "text": "k=2: 2 x (0+1+2+3+4) + 5"})
+        m, probs = W.model(LOOP_EQ, _looped, sp, OUTER_CASE, lambda n: None)
+        self.assertEqual(probs, [])
+        calls_rows = [r for r in m["steps"] if r["kind"] == "call"]
+        self.assertEqual(len(calls_rows), 1)
+        self.assertIn("called 5 times", calls_rows[0]["words"])
+        self.assertIn("last call", calls_rows[0]["words"])
+
+    def test_a_callee_that_is_not_a_plain_def_is_shown_by_value_only(self):
+        c = {"code": (lambda z: z).__code__, "name": "<lambda>", "args": {"z": 3.0}, "line": 1, "children": [],
+             "locals": {"z": 3.0}, "result": 3.0}
+        rows = W.callee_rows(c, 1)
+        self.assertEqual([r["kind"] for r in rows], ["call"])
+        self.assertEqual(rows[0]["value"], 3.0)
+
+
+class Context(unittest.TestCase):
+    def test_relative_to_gives_percent_of_an_input(self):
+        m, probs = W.model(OUTER_EQ, _outer, outer_spec(relative_to="i"), OUTER_CASE, lambda n: None)
+        self.assertEqual(probs, [])
+        self.assertAlmostEqual(m["relative"]["pct"], 100.0 * 28.0 / 6.0)
+
+    def test_relative_to_a_zero_or_missing_input_is_a_problem(self):
+        _, probs = W.model(OUTER_EQ, _outer, outer_spec(relative_to="nope"), OUTER_CASE, lambda n: None)
+        self.assertTrue(any("relative_to" in p for p in probs))
+        _, probs = W.model(OUTER_EQ, _outer, outer_spec(relative_to="i"), {"i": 0.0, "k": 2.0}, lambda n: None)
+        self.assertTrue(any("relative_to" in p for p in probs))
+
+    def test_alone_runs_the_function_with_everything_else_perfect(self):
+        al = {"base": {"i": 0.0, "k": 1.0}, "term": [{"label": "i only", "keep": ["i"]}, {"label": "k only", "keep": ["k"]}]}
+        m, probs = W.model(OUTER_EQ, _outer, outer_spec(alone=al), OUTER_CASE, lambda n: None)
+        self.assertEqual(probs, [])
+        rows = m["alone"]["rows"]
+        self.assertEqual([r["value"] for r in rows], [_outer(6.0, 1.0), _outer(0.0, 2.0)])
+        self.assertEqual(m["alone"]["sum"], sum(r["value"] for r in rows))
+        self.assertIn("difference", W.worked_html(m))
+
+    def test_alone_naming_an_unknown_input_or_a_kept_input_outside_base_is_a_problem(self):
+        _, probs = W.model(OUTER_EQ, _outer, outer_spec(alone={"base": {"zz": 0.0}, "term": []}), OUTER_CASE, lambda n: None)
+        self.assertTrue(any("zz" in p for p in probs))
+        al = {"base": {"i": 0.0}, "term": [{"label": "t", "keep": ["k"]}]}
+        _, probs = W.model(OUTER_EQ, _outer, outer_spec(alone=al), OUTER_CASE, lambda n: None)
+        self.assertTrue(any("keeps 'k'" in p for p in probs))
+
+
+def _ret_call(i, k):
+    """Calls a function only in its return line."""
+    return _inner(i, k) + 1.0
+
+
+RET_EQ = SimpleNamespace(src=inspect.getsource(_ret_call), record={"symbols": {"result": {"meaning": "out", "unit": "A"}}})
+
+
+class Gates(unittest.TestCase):
+    ERR_EQ = SimpleNamespace(src=OUTER_SRC, record={"symbols": {"result": {"meaning": "error, measured minus true", "unit": "A"}}})
+
+    def test_an_error_result_needs_relative_to(self):
+        _, probs = W.model(self.ERR_EQ, _outer, outer_spec(), OUTER_CASE, lambda n: None)
+        self.assertTrue(any("relative_to" in p for p in probs))
+        _, probs = W.model(self.ERR_EQ, _outer, outer_spec(relative_to="i"), OUTER_CASE, lambda n: None)
+        self.assertEqual(probs, [])
+
+    def test_a_fraction_valued_error_needs_no_relative_to(self):
+        eq = SimpleNamespace(src=OUTER_SRC, record={"symbols": {"result": {"meaning": "fractional error", "unit": "1"}}})
+        _, probs = W.model(eq, _outer, outer_spec(), OUTER_CASE, lambda n: None)
+        self.assertEqual(probs, [])
+
+    def test_a_call_in_the_return_line_is_still_opened(self):
+        sp = outer_spec(sanity={"set": {"i": 0.0}, "expect": "2.0", "text": "one plus one"})
+        m, probs = W.model(RET_EQ, _ret_call, sp, OUTER_CASE, lambda n: None)
+        self.assertEqual(probs, [])
+        self.assertEqual([(r["depth"], r["kind"]) for r in m["steps"]], [(1, "call"), (1, "step"), (1, "ret")])
+
+
+class HiddenCalculation(unittest.TestCase):
+    def test_result_row_shows_the_return_expression_with_the_numbers(self):
+        m, probs = build(spec())
+        self.assertEqual(probs, [])
+        self.assertEqual(m["return_subst"], f"{W.num(m['steps'][2]['value'])} + {W.num(m['steps'][3]['value'])}")
+        self.assertIn("gain_error + offset_error  =  ", W.worked_html(m))
+        self.assertIn("gain_error + offset_error  =  ", "\n".join(W.worked_markdown(m)))
+
+    def test_a_reassigned_name_shows_each_statements_own_numbers(self):
+        sp = outer_spec(sanity={"set": {"a": 0.0}, "expect": "1.0", "text": "zero in, one out"})
+        sp["inputs"] = {"a": {"source": "design choice: a"}}
+        m, probs = W.model(RE_EQ, _reassign, sp, {"a": 6.0}, lambda n: None)
+        self.assertEqual(probs, [])
+        first, second = m["steps"][0], m["steps"][1]
+        self.assertEqual((first["subst"], first["value"]), ("6 * 2.0", 12.0))
+        self.assertEqual((second["subst"], second["value"]), ("12 + 1.0", 13.0))  # not the final x on both rows
+
+    def test_a_loop_step_shows_the_last_pass_and_the_pass_count(self):
+        sp = outer_spec(sanity={"set": {"a": 0.0}, "expect": "0.0", "text": "nothing halves to nothing"})
+        sp["inputs"] = {"a": {"source": "design choice: a"}}
+        m, probs = W.model(IT_EQ, _iter, sp, {"a": 6.0}, lambda n: None)
+        self.assertEqual(probs, [])
+        loop = next(r for r in m["steps"] if r["nest"] == "loop")
+        self.assertEqual((loop["subst"], loop["value"], loop["runs"]), ("0.75 / 2.0", 0.375, 4))
+        self.assertIn("last of 4 passes", W._label(loop))
+
+    def test_a_branch_step_not_taken_is_shown_as_such_and_is_no_problem(self):
+        sp = outer_spec(sanity={"set": {"flag": False}, "expect": "6.0", "text": "unchanged"})
+        sp["inputs"] = {"a": {"source": "design choice: a"}, "flag": {"source": "design choice: flag"}}
+        m, probs = W.model(BR_EQ, _branchy, sp, {"a": 6.0, "flag": False}, lambda n: None)
+        self.assertEqual(probs, [])
+        row = m["steps"][0]
+        self.assertEqual((row["nest"], row["reached"], row["subst"]), ("branch", False, "(not reached in this case)"))
+
+    def test_a_nested_step_without_a_comment_is_a_problem(self):
+        src = "def f(a):\n    x = a  # s [A]\n    for i in range(2):\n        x = x + 1\n    return x\n"
+        steps, _ = W.parse_steps(src)
+        self.assertEqual([(s["name"], s["ctx"], bool(s["words"])) for s in steps], [("x", (), True), ("x", ("loop",), False)])
+
+    def test_an_error_result_must_return_a_plain_difference(self):
+        eq = SimpleNamespace(src=inspect.getsource(_shaped), record={"symbols": {"result": {"meaning": "error", "unit": "A"}}})
+        sp = outer_spec(relative_to="i", sanity={"set": {"i": 0.0}, "expect": "0.0", "text": "zero"})
+        _, probs = W.model(eq, _shaped, sp, OUTER_CASE, lambda n: None)
+        self.assertTrue(any("plain difference" in p for p in probs))
 
 
 class Review(unittest.TestCase):
@@ -216,7 +454,17 @@ class RealBlock(unittest.TestCase):
         for eq in own:
             self.assertNotIn("extends", eq.record)
             m = repo.worked[eq.id]
-            self.assertTrue(all(r["words"] for r in m["steps"]))
+            self.assertTrue(all(r["words"] for r in m["steps"] if r["depth"] == 0))  # own steps only; opened callees may be blank
+        for block in sorted({repo.home[e.id][1] for e in own}):
+            md = repo.page_markdown("t", block)
+            mine = [e for e in own if repo.home[e.id][1] == block]
+            for eq in mine:
+                sec = md[md.index(f"`{eq.id}`"):]
+                sec = sec[:sec.find("\n## ")] if "\n## " in sec else sec
+                self.assertLess(sec.index("$$"), sec.index("Steps, top to bottom"), eq.id)  # the equation leads the card
+                self.assertLess(sec.index("Steps, top to bottom"), sec.index("<details>"), eq.id)
+            page = repo.page_html("t", block)
+            self.assertEqual(page.count("Details: symbols, cite, source, calls, cases"), len(mine), block)
         self.assertEqual(repo.failures(), [])
 
 

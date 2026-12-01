@@ -17,7 +17,13 @@ one line `needs a library release with lib.equations.<name> ...`, exit 2: contin
    (after the next library release). `lint`, then `check`. `stamp` refuses an equation with lint findings.
 5. In `analysis.py` call the function and record `_eq.case(<id>, args={...}, result=<value>, key="<values.json key>")` for
    every reported or judged number. A selection by search is a `[[not_equation]]` with key and reason, not a case.
-6. Run `analysis.py`, `equations.py check` (0 FIX_FIRST, inline at or below baseline), `tools/verify.py`.
+6. Worked card for every equation in `worked.toml` (docs/spec/equations.md, "Worked cards"); `check` fails the function
+   (no tick box) without it. The page puts the equation first, then the steps with every called function opened, so write
+   each body as one named step per line with `# plain words [unit]`. An error result needs `relative_to = "<input>"` and a `return` of the form `measured - true` (name
+   the measured quantity as a step); a step inside a loop or branch needs its comment too;
+   add `[<fn>.alone]` terms when the error has separable sources. Look at the built card (`equations.py page --out-dir`,
+   Python 3.12) and read it top to bottom as an engineer who has not seen the code: every number traceable, no `...`.
+7. Run `analysis.py`, `equations.py check` (0 FIX_FIRST, inline at or below baseline), `tools/verify.py`.
 
 ## Retrofit (existing analysis; behaviour-preserving)
 1. `inline <Block>` lists the first 20 inline arithmetic lines; `find` each; reuse before writing. Move a line into a pure
