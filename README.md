@@ -13,6 +13,23 @@ The idea behind it: AI agents do the writing and the number-crunching, and **a p
 such as a value read off a datasheet page or the formula behind a result. Nothing is called checked until a person has
 looked.
 
+## Working with Claude Code (recommended)
+
+The default way to work here is the AgentEDA Claude Code plugin. Setup and a 10-minute test drive are in
+[AgentEDA](https://github.com/kb1lqc/AgentEDA#get-started). Open this repo in Claude Code (local or claude.ai/code) with
+the plugin on, and ask in plain words:
+
+| Ask | The agent runs |
+|---|---|
+| "Where does this repo stand?" | `agenteda status`: each report's label, live versus the last release |
+| "What must a person check before TPS48000HighSideSwitch is REVIEWED?" | `agenteda review list --feeds` |
+| "I changed the divider; rerun and check." | the block's `analysis.py`, then `agenteda verify` |
+| "Get it ready to push." | `agenteda verify --ci` (CI's steps, `tools/preflight.py`) |
+| "Show me the INA229 bench." | `agenteda show INA229HighSideMonitor` |
+
+The plugin carries the skills (`ee-design`, `reusable-blocks`, `schematic-style`, `zener-language`, ...), refuses the
+stamp tools to the agent, and warns on edits to generated reports. The commands below still work without it.
+
 ## The blocks
 
 | Block | What it does | Designed for |
@@ -114,6 +131,9 @@ git clone --branch "$(sed -n 's/^PARTS_VERSION = "\(.*\)"/\1/p' AgentEDA-Blocks/
 git -C AgentEDA-Blocks config core.hooksPath tools/git      # checks run automatically on commit
 python3.12 -m venv .venv && .venv/bin/pip install matplotlib
 ```
+
+With Claude Code, add the plugin once (see [AgentEDA](https://github.com/kb1lqc/AgentEDA#get-started)); this repo's
+`.claude/settings.json` already declares it.
 
 Activate the venv in every terminal you use for these tools (`source .venv/bin/activate`), and check `python3 --version`
 says 3.12. Two errors you may meet:
