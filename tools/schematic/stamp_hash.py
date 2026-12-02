@@ -4,7 +4,7 @@
     python3 tools/schematic/stamp_hash.py [sheets...]          write: set each sheet's stamp (default benches/*/eda/*.kicad_sch)
     python3 tools/schematic/stamp_hash.py --check [sheets...]  verify: exit 1 if a committed, unchanged sheet carries the wrong stamp
 
-The stamp is the `comment 1` line of the title block, e.g. `github.com/kb1lqc/circuit-blocks @ 66b8398: benches/...`.
+The stamp is the `comment 1` line of the title block, e.g. `github.com/kb1lqc/AgentEDA-Blocks @ 66b8398: benches/...`.
 Only the hash token changes. Content is compared with the stamp masked, so a stamp-only change never counts as a
 content change. own_hash() walks the sheet's history newest first and returns the newest commit whose sheet content
 differs from its parent's (a commit that added the sheet counts). Working-tree changes are ignored by own_hash.

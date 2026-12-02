@@ -41,7 +41,7 @@ def library_inputs(inputs, zl=ZL):
 
 def review_counts():
     """(rows read, rows with a current human stamp) for the rows read so far, judged from the library's review ledger
-    only (no local PDF check), so the count is the same on every machine. Uses zener-library lib.component internals
+    only (no local PDF check), so the count is the same on every machine. Uses AgentEDA-Parts lib.component internals
     (_ROWS, _review(local_pdf=False)); fails loudly if a release changes them."""
     import lib.component as c
     from lib import used_inputs
@@ -49,7 +49,7 @@ def review_counts():
     need = [k for k, e in rows.items() if c._review(e["dir"], e["review_key"], e["stamp"], local_pdf=False)[1]]
     n = len(used_inputs())
     if set(rows) != set(used_inputs()):
-        raise RuntimeError("zener-library review record (_ROWS) does not cover every row read; update review_counts")
+        raise RuntimeError("AgentEDA-Parts review record (_ROWS) does not cover every row read; update review_counts")
     return n, n - len(need)
 
 

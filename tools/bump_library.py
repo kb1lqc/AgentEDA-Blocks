@@ -4,7 +4,7 @@
 Usage (repo root):
   python3 tools/bump_library.py <version> [--library PATH] [--commit] [--skip-schematic] [--dry-run]
 
-<version> is the library release tag (v0.9.0). Steps: analysis/_zl.py ZL_VERSION; `pcb add <dep>@<latest component
+<version> is the library release tag (v0.9.0). Steps: analysis/_zl.py PARTS_VERSION; `pcb add <dep>@<latest component
 version>` for every library dependency in blocks/*/pcb.toml (latest = highest components/<Mfr>/<Value>/vA.B.C tag
 reachable from the library HEAD); `pcb sync`; tools/check_env.py; per bench `pcb build -Dwarnings`,
 `pcb apply schematic --no-open`, the block's analysis.py, `bind.py --write-spec`, `equations.py index`; then bind, equations check and check_reports as CI runs them; tools/schematic/export_pdf.sh.
@@ -12,7 +12,7 @@ reachable from the library HEAD); `pcb sync`; tools/check_env.py; per bench `pcb
 paths and print its RESULT line (never pushes, never --no-verify).
 --skip-schematic: no pcb apply, no export_pdf, no stamping (machines without KiCad); check_sync is skipped too.
 --dry-run: print the planned `pcb add` lines and the version table, change nothing.
-Library path: --library, else $ZENER_LIBRARY, else ../zener-library, else ../AgentEDA-Parts (as analysis/_zl.py).
+Library path: --library, else $AGENTEDA_PARTS, else ../AgentEDA-Parts, else ../AgentEDA-Parts (as analysis/_zl.py).
 """
 
 import argparse
@@ -27,7 +27,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 DEP_RE = re.compile(r"^(github\.com/[^/]+/[^/]+)/components/([^/@]+)/([^/@]+)(?:@([^/]+))?$")
 TAG_RE = re.compile(r"^components/([^/]+)/([^/]+)/v(\d+)\.(\d+)\.(\d+)$")
-ZL_LINE_RE = re.compile(r'^ZL_VERSION = "([^"]*)"', re.M)
+ZL_LINE_RE = re.compile(r'^PARTS_VERSION = "([^"]*)"', re.M)
 TAIL_LINES = 15
 
 
@@ -95,12 +95,9 @@ def plan(repo, library):
 def resolve_library(arg, repo=REPO):
     if arg:
         return Path(arg).resolve()
-    if os.environ.get("ZENER_LIBRARY"):
-        return Path(os.environ["ZENER_LIBRARY"]).resolve()
-    for name in ("zener-library", "AgentEDA-Parts"):
-        if (repo.parent / name).is_dir():
-            return (repo.parent / name).resolve()
-    return (repo.parent / "zener-library").resolve()
+    if os.environ.get("AGENTEDA_PARTS"):
+        return Path(os.environ["AGENTEDA_PARTS"]).resolve()
+    return (repo.parent / "AgentEDA-Parts").resolve()
 
 
 def tree_errors(repo):
@@ -117,13 +114,13 @@ def tree_errors(repo):
 def library_errors(library, version):
     """Problems with the library checkout: must exist, hold the tag, be at it, and be clean."""
     if not (library / "lib" / "__init__.py").exists():
-        return [f"library not found at {library} (use --library or $ZENER_LIBRARY)"]
+        return [f"library not found at {library} (use --library or $AGENTEDA_PARTS)"]
     ref = f"refs/tags/{version}^{{commit}}"
     rc_t, tag_sha = git(library, "rev-parse", "-q", "--verify", ref)
     if rc_t:
         return [f"tag {version} not found in {library}; fetch it: git -C {library} fetch --tags"]
     fix = (f"  git -C {library} worktree add ../{library.name}-{version} {version}\n"
-           f"  export ZENER_LIBRARY={library.parent / (library.name + '-' + version)}")
+           f"  export AGENTEDA_PARTS={library.parent / (library.name + '-' + version)}")
     errs = []
     _, head = git(library, "rev-parse", "HEAD")
     if head != tag_sha:
@@ -139,7 +136,7 @@ def set_zl_version(repo, version):
     text = path.read_text()
     m = ZL_LINE_RE.search(text)
     if not m:
-        raise Fail(f"no ZL_VERSION line in {path}")
+        raise Fail(f"no PARTS_VERSION line in {path}")
     path.write_text(text[:m.start(1)] + version + text[m.end(1):])
     return m.group(1)
 
@@ -161,7 +158,7 @@ def summary_rows(items, old_zl, version):
     for _block, url, new, old in items:
         name = url.split("/components/", 1)[1]
         agg.setdefault(name, (set(), new))[0].add(old)
-    rows = [("ZL_VERSION", old_zl, version)]
+    rows = [("PARTS_VERSION", old_zl, version)]
     rows += [(n, ",".join(sorted(o)), new) for n, (o, new) in sorted(agg.items())]
     return rows
 
@@ -188,11 +185,11 @@ def stage(run):
 
 def execute(repo, library, version, items, commit, skip_schematic, out):
     env = _env()
-    env["ZENER_LIBRARY"] = str(library)
+    env["AGENTEDA_PARTS"] = str(library)
     run = Runner(repo, env, out)
     py = sys.executable
     set_zl_version(repo, version)
-    out(f"ZL_VERSION = {version}")
+    out(f"PARTS_VERSION = {version}")
     for block, url, new, old in items:
         run.step(f"pcb add {url}@{new} (blocks/{block.name})", ["pcb", "add", f"{url}@{new}"], cwd=block)
     run.step("pcb sync", ["pcb", "sync"])

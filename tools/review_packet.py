@@ -3,8 +3,8 @@
 
 Usage (repo root):
   python3 tools/review_packet.py [BLOCK ...] --out-dir DIR [--library PATH] [--root R]
-BLOCK is a blocks/<Block> name; none given = every blocks/*/analysis.py. Library: --library, $ZENER_LIBRARY or
-../zener-library (the same rule as tools/check_env.py).
+BLOCK is a blocks/<Block> name; none given = every blocks/*/analysis.py. Library: --library, $AGENTEDA_PARTS or
+../AgentEDA-Parts (the same rule as tools/check_env.py).
 
 Each analysis runs in a subprocess with `--out <temp>` (committed bench docs are never rewritten); afterwards the
 library's record of rows read is collected: lib.human_review_needed() when the library has it, else (older releases)
@@ -66,12 +66,12 @@ STAMPABLE = ("tier 1", "tier 2", "tier 3", "page lookup")
 # the shortest crop showing a data row 66 pt (TPS48000 table_p5_y374).
 MIN_FALLBACK_PT = 64
 HINT_RE = re.compile(r"graph|curve|±", re.I)  # in the row's note or cite lines
-WHERE = ("Run it in your zener-library working copy (a release after v0.6.0), in your own terminal: stamp.py refuses to "
+WHERE = ("Run it in your AgentEDA-Parts working copy (a release after v0.6.0), in your own terminal: stamp.py refuses to "
          "run inside Claude Code.")
 
 
 def zl_dir(root, library=None):
-    return Path(library or os.environ.get("ZENER_LIBRARY") or Path(root).parent / "zener-library").resolve()
+    return Path(library or os.environ.get("AGENTEDA_PARTS") or Path(root).parent / "AgentEDA-Parts").resolve()
 
 
 def blocks(root, names):
@@ -250,7 +250,7 @@ def collect(root, zl, name, out_tmp, python=sys.executable):
     if not script.is_file():
         return None, f"blocks/{name}/analysis.py not found"
     dump = Path(out_tmp) / f"{name}.json"
-    env = dict(os.environ, ZENER_LIBRARY=str(zl), PYTHONDONTWRITEBYTECODE="1")
+    env = dict(os.environ, AGENTEDA_PARTS=str(zl), PYTHONDONTWRITEBYTECODE="1")
     r = subprocess.run([python, "-c", DRIVER, str(script), str(Path(out_tmp) / name), str(dump)], cwd=root, env=env,
                        capture_output=True, text=True)
     if r.returncode or not dump.is_file():
@@ -395,7 +395,7 @@ def summary_lines(name, used, items):
 def build(root, names, out_dir, zl):
     root, out_dir = Path(root), Path(out_dir)
     if not (zl / "lib" / "__init__.py").is_file():
-        return 1, [f"error: no zener-library at {zl}"]
+        return 1, [f"error: no AgentEDA-Parts at {zl}"]
     found = blocks(root, names)
     if not found:
         return 1, ["error: no blocks/*/analysis.py"]

@@ -87,7 +87,7 @@ LIB_OLD = LIB_API.split("def human_review_needed")[0]
 
 ANALYSIS = '''import os, sys
 from pathlib import Path
-sys.path.insert(0, os.environ["ZENER_LIBRARY"])
+sys.path.insert(0, os.environ["AGENTEDA_PARTS"])
 import lib
 i = sys.argv.index("--out")
 Path(sys.argv[i + 1]).mkdir(parents=True, exist_ok=True)
@@ -179,7 +179,7 @@ class Packet(unittest.TestCase):
             self.assertNotIn("tools/stamp.py", self.block(page, ref))
         self.assertEqual(page.count('class="ok"'), 5)
         head = page[:page.index("<h2>")]
-        self.assertIn("zener-library working copy", head)
+        self.assertIn("AgentEDA-Parts working copy", head)
         self.assertIn("--from FILE", head)  # the no-JavaScript fallback is at the top
         self.assertIn("<pre>X:a</pre>", page)  # tier 1 ref list
         self.assertIn('<body data-block="B">', page)

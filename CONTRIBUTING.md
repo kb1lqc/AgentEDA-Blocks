@@ -15,11 +15,11 @@ Put the two repos side by side in one folder:
 
 ```sh
 git clone https://github.com/kb1lqc/AgentEDA-Blocks.git
-git clone --branch <ZL_VERSION> https://github.com/kb1lqc/zener-library.git zener-library   # tag: ZL_VERSION in analysis/_zl.py
+git clone --branch <PARTS_VERSION> https://github.com/kb1lqc/AgentEDA-Parts.git AgentEDA-Parts   # tag: PARTS_VERSION in analysis/_zl.py
 git -C AgentEDA-Blocks config core.hooksPath tools/git
 ```
 
-- The library checkout must be a clean, tagged release. The version is in `analysis/_zl.py` as `ZL_VERSION`.
+- The library checkout must be a clean, tagged release. The version is in `analysis/_zl.py` as `PARTS_VERSION`.
   Use the same version here.
 - Keep the library outside this repo. A nested workspace is rejected by `tools/check_env.py`, so keep the library
   outside this repo.
@@ -36,7 +36,7 @@ Work on a branch. Do not push to `main`.
    Put design values in the `.zen` configs and analysis-only inputs in `params.json`, each with a reason. Do not
    guess a number.
 2. **Check the parts exist in the library.** Every part must come from the library. Never type a datasheet
-   number here. If a part is missing, add it to zener-library first, with its own review, and then bump the
+   number here. If a part is missing, add it to AgentEDA-Parts first, with its own review, and then bump the
    library version here.
 3. **Write the block folder** `blocks/<Block>/`:
    - `<Block>.zen`: the module (ports, settings)
@@ -110,7 +110,7 @@ CI runs `tools/verify.py` and the schematic gates for each bench. It also runs a
 
 How to get rows verified: the rows are checked in the library repo. Read the library guide, section "Verify
 parameters (the human check)":
-https://github.com/kb1lqc/zener-library/blob/main/CONTRIBUTING.md#verify-parameters-the-human-check
+https://github.com/kb1lqc/AgentEDA-Parts/blob/main/CONTRIBUTING.md#verify-parameters-the-human-check
 
 Rows are checked and stamped only by a person, in the library repo. Agents never stamp. Equations are reviewed here:
 `python3 tools/equations.py page --out-dir <dir> <Block>`, then `stamp <id>` (README "Verify and review").
@@ -123,7 +123,7 @@ opens one page with the rows still to check, and one button stamps the rows you 
 Verified stamps show up here only after two things happen:
 
 - the library rows are verified and a new library version is released, and
-- `ZL_VERSION` in `analysis/_zl.py` is bumped here, together with the `pcb.toml` dependency versions (`pcb add`).
+- `PARTS_VERSION` in `analysis/_zl.py` is bumped here, together with the `pcb.toml` dependency versions (`pcb add`).
 
 Until both happen, this repo's reports keep showing the unverified warning.
 
@@ -136,7 +136,7 @@ python3 tools/review_packet.py --out-dir <folder for the output>
 ```
 
 - Add block names to limit it, for example `python3 tools/review_packet.py INA229HighSideMonitor --out-dir <folder>`.
-- The library is found with `--library PATH`, or the `ZENER_LIBRARY` variable, or `../zener-library`.
+- The library is found with `--library PATH`, or the `AGENTEDA_PARTS` variable, or `../AgentEDA-Parts`.
 - Output in the folder: `<Block>.html` (one page per block), `summary.md` and `annotations.txt`.
 - The tool does not change the committed bench reports. It works in a temporary folder.
 - Exit code 0: every packet was built. Exit code 1: a tool error. Read the message it prints.

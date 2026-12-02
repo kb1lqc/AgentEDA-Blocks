@@ -31,7 +31,7 @@ tools/                            git/pre-commit; schematic/ (tools/schematic/RE
 - Analysis imports the library with `from analysis import _zl` then `from lib import load, Param, wca, table`.
 
 ## Zener rules
-- Import parts by full URL: `Module("github.com/kb1lqc/zener-library/components/<Mfr>/<Value>/<Value>.zen")`.
+- Import parts by full URL: `Module("github.com/kb1lqc/AgentEDA-Parts/components/<Mfr>/<Value>/<Value>.zen")`.
 - `Power()` names carry the voltage and no leading digit (`V3V3`); `tools/check_env.py` enforces it.
 - Give every checked net a voltage with tolerance (`Power("V5", voltage="5V 5%")`); an undeclared voltage reports
   UNVERIFIED and fails `-Dwarnings`.
@@ -62,7 +62,7 @@ Power paths through a block are nets, not rail symbols. Rails that only feed par
 
 ## Versioning
 - Release with tag `blocks/<Block>/vX.Y.Z`. On the merged main, after the bench gates pass, `pcb publish --check` must
-  exit 0 and prints each package's tag and message. Without CI `pcb publish` cannot run (zener-library
+  exit 0 and prints each package's tag and message. Without CI `pcb publish` cannot run (AgentEDA-Parts
   `docs/spec/pcb-toolchain.md` "Publishing"): create exactly the tag it printed,
   `git tag -a blocks/<Block>/vX.Y.Z -m "github.com/<owner>/<repo>/blocks/<Block> vX.Y.Z"`, push it, and prove it
   resolves with `pcb add <url>/blocks/<Block>@X.Y.Z` in a throwaway board.

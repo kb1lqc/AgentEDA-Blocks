@@ -99,7 +99,7 @@ def render_bind_zen(root, block):
     if units:
         lines.append(f'load("@stdlib/units.zen", {", ".join(repr(u).replace(chr(39), chr(34)) for u in units)})')
     lines += ['load("../../tools/bind/extract.zen", "extract")',
-              f'load("github.com/kb1lqc/circuit-blocks/blocks/{block}/reference.zen", "REFERENCE")']
+              f'load("github.com/kb1lqc/AgentEDA-Blocks/blocks/{block}/reference.zen", "REFERENCE")']
     if bench_cfg:
         lines.append(f'load("./bench.zen", {", ".join(chr(34) + n + chr(34) for n in bench_cfg)})')
     lines += ["", 'Bench = Module("./bench.zen")', "", "TestBench(", '    name="bind",', "    module=Bench,",
@@ -159,8 +159,8 @@ def voltage(ext, net):
 
 # ---------------------------------------------------------------------------------------------------------- library
 def library_part(component):
-    """zener-library Part for a wrapper name (WSK2512, ERJ-3EKF, GCM188), at the checkout analysis/_zl.py pins."""
-    from analysis import _zl  # noqa: F401  (side effect: zener-library on sys.path)
+    """AgentEDA-Parts Part for a wrapper name (WSK2512, ERJ-3EKF, GCM188), at the checkout analysis/_zl.py pins."""
+    from analysis import _zl  # noqa: F401  (side effect: AgentEDA-Parts on sys.path)
     from analysis._export import component_dir
     from lib import load
     d = component_dir(_zl.ZL, component)
@@ -499,7 +499,7 @@ def write_bound(B, fig_dir, md_path, outputs, summary, account_rows):
     account_rows: [(match, section, rests_on, open_items)]: match is a summary key, or the start of a requirement text;
     each must match exactly one summary row. Rows not named are counted as report-only."""
     from analysis._export import review_counts
-    from analysis._zl import ZL_VERSION
+    from analysis._zl import PARTS_VERSION
     if set(outputs) != set(B.topo.get("outputs", {})):
         raise SystemExit(f"design outputs {sorted(outputs)} differ from topology.toml [outputs] "
                          f"{sorted(B.topo.get('outputs', {}))}")
@@ -517,7 +517,7 @@ def write_bound(B, fig_dir, md_path, outputs, summary, account_rows):
     except ValueError:
         report = str(md_path)
     account = {
-        "block": B.block, "instance": B.instance, "report": report, "library": ZL_VERSION, "topology": B.topology_rel,
+        "block": B.block, "instance": B.instance, "report": report, "library": PARTS_VERSION, "topology": B.topology_rel,
         "inputs": {"rows": n, "human": human}, "requirements": req, "report_only": len(summary) - len(req),
         "design": [{"key": k, "value": repr(B.design[k]), "source": B.sources[k]} for k in B.topo.get("design", {})],
         "outputs": {k: dict(v, text=output_text(v)) for k, v in outputs.items()},
@@ -581,7 +581,7 @@ def render_account(acc, open_ids):
     """Markdown of the generated account (between SPEC_BEGIN and SPEC_END) from design-analysis/account.json."""
     inp = acc["inputs"]
     md = [SPEC_BEGIN, "", "## Results account (generated)", "",
-          f"Bench reference instance `{acc['instance']}`, from `{acc['report']}` (zener-library {acc['library']}). "
+          f"Bench reference instance `{acc['instance']}`, from `{acc['report']}` (AgentEDA-Parts {acc['library']}). "
           f"Library rows read by the analysis: {inp['rows']}; checked by a person (current human stamp): "
           f"**{inp['human']} of {inp['rows']}**; the rest carry a machine `verified` stamp or none. The library does not "
           "attribute rows to individual results, so the count is per analysis, not per row below.", "",

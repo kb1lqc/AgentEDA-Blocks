@@ -51,5 +51,5 @@ Run on Python 3.12 (hashes are valid there only).
   `equation-cases.json`).
 - Raise an inline baseline or change a pinned Python or library version to make a gate pass.
 - Guess a number: a value without a datasheet cite or a DESIGN CHOICE basis is an open item.
-- Touch `../zener-library` or the library repo; library changes go through a library release and a `ZL_VERSION` bump.
+- Touch `../AgentEDA-Parts` or the library repo; library changes go through a library release and a `PARTS_VERSION` bump.
 - Commit, push, or skip a failing gate.

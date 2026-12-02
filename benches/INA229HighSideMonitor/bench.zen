@@ -3,16 +3,16 @@ Bench board for the INA229HighSideMonitor block: the reference instance (12-40 V
 Its gates (build, sync check, ERC) and its arranged sheets are the block's reference; eda/INA.kicad_sch is the
 reference sheet that boards stamp per instance (tools/schematic/stamp_block.py).
 
-Parts come from github.com/kb1lqc/zener-library (see CLAUDE.md). Pass `ambient` and `derate` to every library
+Parts come from github.com/kb1lqc/AgentEDA-Parts (see CLAUDE.md). Pass `ambient` and `derate` to every library
 wrapper; an unset ambient reports UNVERIFIED on each part's temperature check.
 """
 
 load("@stdlib/units.zen", "Temperature")
 load("@stdlib/interfaces.zen", "Spi")
-load("github.com/kb1lqc/circuit-blocks/blocks/INA229HighSideMonitor/reference.zen", "REFERENCE")
+load("github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor/reference.zen", "REFERENCE")
 
 INA229HighSideMonitor = Module(
-    "github.com/kb1lqc/circuit-blocks/blocks/INA229HighSideMonitor/INA229HighSideMonitor.zen"
+    "github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor/INA229HighSideMonitor.zen"
 )
 
 # Board ambient range: 0 to 70 degC, the block spec.md bench requirement (Requirements).

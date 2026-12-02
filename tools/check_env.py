@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fast environment and naming checks for circuit-blocks (no `pcb build`). Exit 0 = pass, 1 = any violation.
+"""Fast environment and naming checks for AgentEDA-Blocks (no `pcb build`). Exit 0 = pass, 1 = any violation.
 
 Usage (repo root): python3 tools/check_env.py [--root DIR] [--zl DIR]
 
@@ -7,13 +7,17 @@ Rules (ids are used in tools/known_findings.toml):
   ENV-PCB-VERSION      root pcb.toml has [workspace] and pcb-version "<major>.<minor>" only (a patch version breaks builds)
   ENV-NESTED-WORKSPACE no pcb.toml other than the root has [workspace]; the whole tree is walked (hidden and git-ignored
                        folders, .pcb/ included; only .git is skipped, it holds no manifests of this repo)
-  ENV-ZL-CHECKOUT      the zener-library checkout ($ZENER_LIBRARY or ../zener-library, as analysis/_zl.py) exists, has no
-                       tracked changes and no untracked files outside .claude/, and HEAD is tagged ZL_VERSION
-  ENV-DEP-TAG          every github.com/kb1lqc/zener-library/components/<Mfr>/<Value> dependency in every pcb.toml (direct
+  ENV-ZL-CHECKOUT      the AgentEDA-Parts checkout ($AGENTEDA_PARTS or ../AgentEDA-Parts, as analysis/_zl.py) exists, has no
+                       tracked changes and no untracked files outside .claude/, and HEAD is tagged PARTS_VERSION
+  ENV-DEP-TAG          every github.com/kb1lqc/AgentEDA-Parts/components/<Mfr>/<Value> dependency in every pcb.toml (direct
                        and [dependencies.indirect]) has tag components/<Mfr>/<Value>/v<version> in the checkout, and that
-                       commit is an ancestor of the ZL_VERSION tag. Key "<url>@0.2" = "0.2.0": the "@0.2" is the resolver's
+                       commit is an ancestor of the PARTS_VERSION tag. Key "<url>@0.2" = "0.2.0": the "@0.2" is the resolver's
                        major.minor selector and is stripped; the value is the exact version, tag = "v" + value. The
                        selector must be a prefix of the value.
+  ENV-OLD-NAME         every github.com/kb1lqc/<repo> reference in a pcb.toml or .zen file (benches/, blocks/) names
+                       AgentEDA-Parts or AgentEDA-Blocks, spelled exactly so; the old names (zener-library,
+                       circuit-blocks) still resolve through GitHub's rename redirect and any other case resolves too,
+                       but pcb treats each spelling as a separate package, so one part would be loaded twice
   ENV-LCK              no *.lck file under benches/
   ENV-APPLY-NO-OPEN    every `pcb apply` command in tools/ and benches/ scripts carries --no-open (shell scripts: command
                        lines, comments and echo/print text skipped; Python: lines holding the argv word "apply")
@@ -37,10 +41,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _findings import Finding, load_allowlist, report  # noqa: E402
 
-RULES = {"ENV-PCB-VERSION", "ENV-NESTED-WORKSPACE", "ENV-ZL-CHECKOUT", "ENV-DEP-TAG", "ENV-LCK", "ENV-APPLY-NO-OPEN",
+RULES = {"ENV-PCB-VERSION", "ENV-NESTED-WORKSPACE", "ENV-ZL-CHECKOUT", "ENV-DEP-TAG", "ENV-OLD-NAME", "ENV-LCK",
+         "ENV-APPLY-NO-OPEN",
          "NAME-RAIL", "TITLE-BLOCK", "PASSIVE-SIZE"}
-ZL_URL = "github.com/kb1lqc/zener-library"
+ZL_URL = "github.com/kb1lqc/AgentEDA-Parts"
 ZL_PREFIX = ZL_URL + "/components/"
+CANONICAL = {"agenteda-parts": "AgentEDA-Parts", "agenteda-blocks": "AgentEDA-Blocks",
+             "zener-library": "AgentEDA-Parts", "circuit-blocks": "AgentEDA-Blocks"}
+REPO_REF = re.compile(r"github\.com/kb1lqc/([A-Za-z0-9_.-]+)")
 
 
 def git(zl, *args):
@@ -56,12 +64,12 @@ def rel(root, p):
 
 def read_zl_version(root):
     p = root / "analysis" / "_zl.py"
-    m = re.search(r'^ZL_VERSION\s*=\s*"([^"]+)"', p.read_text(), re.M) if p.is_file() else None
+    m = re.search(r'^PARTS_VERSION\s*=\s*"([^"]+)"', p.read_text(), re.M) if p.is_file() else None
     return m.group(1) if m else None
 
 
 def default_zl(root):
-    return Path(os.environ.get("ZENER_LIBRARY", root.parent / "zener-library")).resolve()
+    return Path(os.environ.get("AGENTEDA_PARTS", root.parent / "AgentEDA-Parts")).resolve()
 
 
 def manifests(root):
@@ -98,9 +106,9 @@ def check_manifests(root):
 def check_zl(root, zl, version):
     f = []
     if version is None:
-        return [Finding("ENV-ZL-CHECKOUT", "analysis/_zl.py", "ZL_VERSION", "ZL_VERSION not found")]
+        return [Finding("ENV-ZL-CHECKOUT", "analysis/_zl.py", "PARTS_VERSION", "PARTS_VERSION not found")]
     if not (Path(zl) / "lib" / "__init__.py").is_file() or git(zl, "rev-parse", "--git-dir").returncode:
-        return [Finding("ENV-ZL-CHECKOUT", str(zl), "", f"no zener-library git checkout at {zl} (set ZENER_LIBRARY or clone beside the repo)")]
+        return [Finding("ENV-ZL-CHECKOUT", str(zl), "", f"no AgentEDA-Parts git checkout at {zl} (set AGENTEDA_PARTS or clone beside the repo)")]
     tags = git(zl, "tag", "--points-at", "HEAD").stdout.split()
     if version not in tags:
         f.append(Finding("ENV-ZL-CHECKOUT", str(zl), "HEAD", f"HEAD is not tagged {version} (tags at HEAD: {tags or 'none'})"))
@@ -113,7 +121,7 @@ def check_zl(root, zl, version):
 
 
 def parse_deps(root):
-    """[(manifest, key, url, selector, version)] for every zener-library dependency in every non-.pcb pcb.toml."""
+    """[(manifest, key, url, selector, version)] for every AgentEDA-Parts dependency in every non-.pcb pcb.toml."""
     out = []
     for m in manifests(root):
         if ".pcb" in m.relative_to(root).parts:
@@ -138,7 +146,7 @@ def check_deps(root, zl, version):
     if not deps:
         return [], 0, deps
     if not (Path(zl) / ".git").exists():
-        return [Finding("ENV-DEP-TAG", "", "", "no zener-library checkout to resolve tags in")], len(deps), deps
+        return [Finding("ENV-DEP-TAG", "", "", "no AgentEDA-Parts checkout to resolve tags in")], len(deps), deps
     top = git(zl, "rev-parse", "--verify", "-q", f"refs/tags/{version}^{{commit}}").stdout.strip()
     for manifest, key, url, sel, ver in deps:
         if not url.startswith(ZL_PREFIX) or not isinstance(ver, str):
@@ -151,10 +159,25 @@ def check_deps(root, zl, version):
         if not c:
             f.append(Finding("ENV-DEP-TAG", manifest, key, f"tag {tag} does not exist in the checkout"))
         elif not top:
-            f.append(Finding("ENV-DEP-TAG", manifest, key, f"ZL_VERSION tag {version} does not exist"))
+            f.append(Finding("ENV-DEP-TAG", manifest, key, f"PARTS_VERSION tag {version} does not exist"))
         elif git(zl, "merge-base", "--is-ancestor", c, top).returncode != 0:
             f.append(Finding("ENV-DEP-TAG", manifest, key, f"{tag} is not an ancestor of {version} (released after it)"))
     return f, len(deps), deps
+
+
+def check_old_names(root):
+    """ENV-OLD-NAME over every non-.pcb pcb.toml and every .zen under benches/ and blocks/."""
+    f, files = [], [m for m in manifests(root) if ".pcb" not in m.relative_to(root).parts]
+    files += sorted(p for d in ("benches", "blocks") if (root / d).is_dir() for p in (root / d).rglob("*.zen"))
+    for p in files:
+        for i, line in enumerate(p.read_text().splitlines(), 1):
+            for m in REPO_REF.finditer(line):
+                name = m.group(1)
+                want = CANONICAL.get(name.lower())
+                if want and name != want:
+                    f.append(Finding("ENV-OLD-NAME", rel(root, p), name,
+                                     f"line {i}: write github.com/kb1lqc/{want} (pcb loads each spelling as its own package)"))
+    return f, len(files)
 
 
 def check_lck(root):
@@ -289,7 +312,10 @@ def run(root, zl, version=None):
     findings += fs
     checked += n
     if not deps:
-        findings.append(Finding("EMPTY", "pcb.toml", "", "no zener-library dependencies found"))
+        findings.append(Finding("EMPTY", "pcb.toml", "", "no AgentEDA-Parts dependencies found"))
+    fs, n = check_old_names(root)
+    findings += fs
+    checked += n
     findings += check_lck(root)
     fs, n = check_apply(root)
     findings += fs

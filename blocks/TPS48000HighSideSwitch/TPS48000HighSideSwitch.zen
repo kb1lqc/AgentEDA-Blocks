@@ -24,12 +24,12 @@ SRC, DS p.5); the C1 node is declared against GND. Quiescent and timing values a
 load("@stdlib/units.zen", "Capacitance", "Resistance", "Temperature", "Voltage")
 load("./reference.zen", "REFERENCE")
 
-TPS = Module("github.com/kb1lqc/zener-library/components/TexasInstruments/TPS48000QDGXQ1/TPS48000QDGXQ1.zen")
-ISC = Module("github.com/kb1lqc/zener-library/components/Infineon/ISC035N10NM5LF2/ISC035N10NM5LF2.zen")
-WSK = Module("github.com/kb1lqc/zener-library/components/Vishay/WSK2512-LOW/WSK2512-LOW.zen")
-GCM = Module("github.com/kb1lqc/zener-library/components/Murata/GCM188/GCM188.zen")
-GCM21B = Module("github.com/kb1lqc/zener-library/components/Murata/GCM21B/GCM21B.zen")
-ERJ = Module("github.com/kb1lqc/zener-library/components/Panasonic/ERJ-3EKF/ERJ-3EKF.zen")
+TPS = Module("github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/TPS48000QDGXQ1/TPS48000QDGXQ1.zen")
+ISC = Module("github.com/kb1lqc/AgentEDA-Parts/components/Infineon/ISC035N10NM5LF2/ISC035N10NM5LF2.zen")
+WSK = Module("github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512-LOW/WSK2512-LOW.zen")
+GCM = Module("github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM188/GCM188.zen")
+GCM21B = Module("github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM21B/GCM21B.zen")
+ERJ = Module("github.com/kb1lqc/AgentEDA-Parts/components/Panasonic/ERJ-3EKF/ERJ-3EKF.zen")
 
 # Built on its own (`pcb publish` pre-flight) or instantiated by a board/bench (the sub-sheet).
 _ROOT = len(builtin.current_module_path()) == 0

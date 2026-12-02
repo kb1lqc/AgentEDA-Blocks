@@ -6,7 +6,7 @@ for the block analysis and tools/bind.py.
 
 load("@stdlib/units.zen", "Capacitance", "Resistance", "Voltage")
 load("../../tools/bind/extract.zen", "extract")
-load("github.com/kb1lqc/circuit-blocks/blocks/TPS48000HighSideSwitch/reference.zen", "REFERENCE")
+load("github.com/kb1lqc/AgentEDA-Blocks/blocks/TPS48000HighSideSwitch/reference.zen", "REFERENCE")
 load("./bench.zen", "ambient", "derate")
 
 Bench = Module("./bench.zen")

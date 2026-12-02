@@ -1,6 +1,6 @@
 """Tests for tools/bind.py and analysis/_bind.py.
 
-Unit tests use a hand-built bench export (no pcb). The rest run against the real repo and need pcb, the zener-library
+Unit tests use a hand-built bench export (no pcb). The rest run against the real repo and need pcb, the AgentEDA-Parts
 checkout and, where an analysis runs, Chrome for the report PDF ($CHROME); without them they skip, except under CI (CI set),
 where a skip would hide a broken gate, so they fail:
   EveryBoundBlock  for each block with topology.toml, on its live bench export: every precondition holds, and breaking
@@ -204,9 +204,9 @@ class Account(unittest.TestCase):
 def _need_tools():
     """Reason to skip the integration tests, or None. Under CI a missing tool fails instead."""
     missing = [t for t in ("pcb", "rsync") if shutil.which(t) is None]
-    zl = Path(os.environ.get("ZENER_LIBRARY", ROOT.parent / "zener-library"))
+    zl = Path(os.environ.get("AGENTEDA_PARTS", ROOT.parent / "AgentEDA-Parts"))
     if not (zl / "lib" / "__init__.py").is_file():
-        missing.append(f"zener-library at {zl}")
+        missing.append(f"AgentEDA-Parts at {zl}")
     if not missing:
         return None
     if os.environ.get("CI"):
@@ -331,7 +331,7 @@ class FullCircle(unittest.TestCase):
                             f"{ROOT}/", f"{self.root}/"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
-                        ZENER_LIBRARY=str(Path(os.environ.get("ZENER_LIBRARY", ROOT.parent / "zener-library")).resolve()))
+                        AGENTEDA_PARTS=str(Path(os.environ.get("AGENTEDA_PARTS", ROOT.parent / "AgentEDA-Parts")).resolve()))
 
     def tearDown(self):
         self._t.cleanup()

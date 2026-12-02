@@ -87,8 +87,8 @@ class LibraryMissing(Exception):
 
 
 def default_zl(root):
-    """The library checkout: $ZENER_LIBRARY or ../zener-library (the same rule as analysis/_zl.py)."""
-    return Path(os.environ.get("ZENER_LIBRARY", Path(root).parent / "zener-library")).resolve()
+    """The library checkout: $AGENTEDA_PARTS or ../AgentEDA-Parts (the same rule as analysis/_zl.py)."""
+    return Path(os.environ.get("AGENTEDA_PARTS", Path(root).parent / "AgentEDA-Parts")).resolve()
 
 
 _EQLIB = None
@@ -105,7 +105,7 @@ def get_eqlib():
             from lib import equations as mod
         except ImportError as e:
             raise LibraryMissing(f"library at {lib_dir} has no lib/equations.py ({e}); use a release with the equations "
-                                 "module or set ZENER_LIBRARY") from None
+                                 "module or set AGENTEDA_PARTS") from None
         _allow_not_equation(mod)
         _EQLIB = mod
     return _EQLIB
@@ -282,9 +282,9 @@ def pinned_python_findings(root, pinned):
 
 
 def zl_version(root):
-    """ZL_VERSION as written in analysis/_zl.py (read, not imported)."""
+    """PARTS_VERSION as written in analysis/_zl.py (read, not imported)."""
     try:
-        m = re.search(r'^ZL_VERSION\s*=\s*"([^"]*)"', (Path(root) / "analysis" / "_zl.py").read_text(encoding="utf-8"), re.M)
+        m = re.search(r'^PARTS_VERSION\s*=\s*"([^"]*)"', (Path(root) / "analysis" / "_zl.py").read_text(encoding="utf-8"), re.M)
     except OSError:
         m = None
     return m.group(1) if m else "unknown"
@@ -1377,7 +1377,7 @@ def cmd_review(a):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--root", type=Path, default=ROOT)
-    p.add_argument("--zl", type=Path, default=None, help="library checkout whose components/ are read (default $ZENER_LIBRARY)")
+    p.add_argument("--zl", type=Path, default=None, help="library checkout whose components/ are read (default $AGENTEDA_PARTS)")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("check")
     s.add_argument("--log")

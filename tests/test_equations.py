@@ -1,6 +1,6 @@
 """Tests for tools/equations.py, analysis/_eq.py and the REP-CASES rule, on a temp fixture repo.
 
-Needs the library's lib/equations.py ($ZENER_LIBRARY) and Python 3.12 for the hash and state tests."""
+Needs the library's lib/equations.py ($AGENTEDA_PARTS) and Python 3.12 for the hash and state tests."""
 
 import contextlib
 import inspect
@@ -69,7 +69,7 @@ def quiet(argv):
     return rc, out.getvalue()
 
 
-@unittest.skipIf(LIB is None, "library lib/equations.py not found (set ZENER_LIBRARY)")
+@unittest.skipIf(LIB is None, "library lib/equations.py not found (set AGENTEDA_PARTS)")
 class Fixture(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory()
@@ -361,7 +361,7 @@ class NewBlock(unittest.TestCase):
     def test_bad_name(self):
         self.assertEqual(self.run_nb("../x")[0], 2)
 
-    @unittest.skipIf(LIB is None, "library lib/equations.py not found (set ZENER_LIBRARY)")
+    @unittest.skipIf(LIB is None, "library lib/equations.py not found (set AGENTEDA_PARTS)")
     def test_scaffolded_block_passes_check(self):
         t = Path(self._t.name)
         zl = t / "zl"
@@ -372,7 +372,7 @@ class NewBlock(unittest.TestCase):
         self.assertEqual((rc, out.splitlines()[-1].split(";")[0]), (0, "PASS equations: 0 of 0 checked (0 FIX_FIRST)"))
 
 
-@unittest.skipIf(LIB is None, "library lib/equations.py not found (set ZENER_LIBRARY)")
+@unittest.skipIf(LIB is None, "library lib/equations.py not found (set AGENTEDA_PARTS)")
 class Delegation(Fixture):
     def run_cmd(self, *argv):
         return quiet(["--root", str(self.root), "--zl", str(self.zl), *argv])
@@ -385,7 +385,7 @@ class Delegation(Fixture):
             self.assertEqual((rc, out), (2, f"needs a library release with lib.equations.{name} (pinned: unknown)\n"))
 
     def test_refusal_names_the_pinned_version(self):
-        write(self.root / "analysis/_zl.py", 'ZL_VERSION = "v9.9.9"\n')
+        write(self.root / "analysis/_zl.py", 'PARTS_VERSION = "v9.9.9"\n')
         with mock.patch.object(LIB, "probe", None, create=True):
             self.assertEqual(self.run_cmd("probe", "B.total")[1],
                              "needs a library release with lib.equations.probe (pinned: v9.9.9)\n")
@@ -442,7 +442,7 @@ LIB_SIGNATURES = {
 }
 
 
-@unittest.skipIf(LIB is None, "library lib/equations.py not found (set ZENER_LIBRARY)")
+@unittest.skipIf(LIB is None, "library lib/equations.py not found (set AGENTEDA_PARTS)")
 class LibraryContract(unittest.TestCase):
     def test_called_signatures_match_the_library_in_use(self):
         present = {n: s for n, s in LIB_SIGNATURES.items() if callable(getattr(LIB, n, None))}

@@ -15,7 +15,7 @@ Phase: schematic only. No PCB layout work until it is explicitly started.
 
 Worst-case analysis: `blocks/INA229HighSideMonitor/analysis.py` (per instance: `--params`, `--out`) -> for the bench,
 `benches/INA229HighSideMonitor/docs/design-analysis.md` and charts and `values.json` in `benches/INA229HighSideMonitor/docs/design-analysis/` (all
-min/max corners; every datasheet number from the zener-library release pinned in `analysis/_zl.py`, with its cite).
+min/max corners; every datasheet number from the AgentEDA-Parts release pinned in `analysis/_zl.py`, with its cite).
 Results, margins and their status: the generated account below.
 
 **Operating conditions (bench reference instance; a board sets its own per instance)**
@@ -78,12 +78,12 @@ Results, margins and their status: the generated account below.
 
 **Schematic deliverable**
 - The block is a reusable hierarchical sub-sheet (`Project()` in the module; child sheet `eda/INA.kicad_sch` for
-  instance `INA`), drawn to the house style: `docs/style-notes.md` and the zener-library `schematic-style` skill.
+  instance `INA`), drawn to the house style: `docs/style-notes.md` and the AgentEDA-Parts `schematic-style` skill.
 - Title block filled (title, revision, date, company, author, repo + commit, sheet description).
 - Checks: `pcb apply schematic` twice (second unchanged), `pcb build -Dwarnings` exit 0, KiCad ERC reviewed.
 
 **Library dependency**
-- zener-library packages INA229AIDGS, WSK2512, GCM188, ERJ-3EKF (versions in `pcb.toml`, tool-managed); the Python
+- AgentEDA-Parts packages INA229AIDGS, WSK2512, GCM188, ERJ-3EKF (versions in `pcb.toml`, tool-managed); the Python
   analysis uses the release `analysis/_zl.py` pins (the account names it). All symbols are KiCad 10 format, required by
   `pcb apply`.
 
@@ -91,7 +91,7 @@ Results, margins and their status: the generated account below.
 
 ## Results account (generated)
 
-Bench reference instance `INA`, from `benches/INA229HighSideMonitor/docs/design-analysis.md` (zener-library v0.10.0). Library rows read by the analysis: 53; checked by a person (current human stamp): **36 of 53**; the rest carry a machine `verified` stamp or none. The library does not attribute rows to individual results, so the count is per analysis, not per row below.
+Bench reference instance `INA`, from `benches/INA229HighSideMonitor/docs/design-analysis.md` (AgentEDA-Parts v0.10.0). Library rows read by the analysis: 53; checked by a person (current human stamp): **36 of 53**; the rest carry a machine `verified` stamp or none. The library does not attribute rows to individual results, so the count is per analysis, not per row below.
 
 | Requirement | Result (worst case) | Limit | Margin | Status | Rests on (assumption / estimate) | Open items | Section |
 |---|---|---|---|---|---|---|---|
@@ -157,8 +157,8 @@ Topology preconditions: 9 (`blocks/INA229HighSideMonitor/topology.toml`), checke
 - `OI-DATA` **Typical-only or partial data:** VBUS PSRR is typical-only (shown, not bounded); shunt gain error is specified at
   VCM = 24 V only; the WSK2512 TCR reference temperature (25 degC) is assumed; INA229 gain-drift rows carry the
   25 degC table header (DS ambiguity, from the library).
-- `OI-LIBCHECK` **Library check modelling:** the zener-library wrappers check voltage across a part from the two nets' ranges
-  taken independently. Fixed for series resistors in zener-library (`v_across`); the block sets it for the
+- `OI-LIBCHECK` **Library check modelling:** the AgentEDA-Parts wrappers check voltage across a part from the two nets' ranges
+  taken independently. Fixed for series resistors in AgentEDA-Parts (`v_across`); the block sets it for the
   shunt (`vsense_max`, a design output of the analysis, checked by tools/bind.py) and R_MISO (see `OI-VACROSS`). The INA229 `vin_diff_abs` check has the same limitation, which is why a
   bus above 40 V needs another library change.
 - `OI-VACROSS` **R_MISO `v_across` is a hand calculation:** the edge-peak bound in the block .zen (R_MISO `v_across`) is not

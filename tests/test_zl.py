@@ -26,18 +26,18 @@ class ZL(unittest.TestCase):
         sh(self.zl, "git", "init", "-q")
         sh(self.zl, "git", "add", "-A")
         sh(self.zl, "git", "commit", "-qm", "a")
-        self._env = os.environ.get("ZENER_LIBRARY")
-        os.environ["ZENER_LIBRARY"] = str(self.zl)
+        self._env = os.environ.get("AGENTEDA_PARTS")
+        os.environ["AGENTEDA_PARTS"] = str(self.zl)
         sys.path.insert(0, str(REPO))
         import analysis._zl as zl
         self.m = importlib.reload(zl)
-        sh(self.zl, "git", "tag", self.m.ZL_VERSION)
+        sh(self.zl, "git", "tag", self.m.PARTS_VERSION)
 
     def tearDown(self):
         if self._env is None:
-            os.environ.pop("ZENER_LIBRARY", None)
+            os.environ.pop("AGENTEDA_PARTS", None)
         else:
-            os.environ["ZENER_LIBRARY"] = self._env
+            os.environ["AGENTEDA_PARTS"] = self._env
         while str(self.zl) in sys.path:  # _zl.py puts the checkout on sys.path; do not leak the fixture
             sys.path.remove(str(self.zl))
         sys.modules.pop("analysis._zl", None)
@@ -61,7 +61,7 @@ class ZL(unittest.TestCase):
         self.assertFalse(self.m.zl_released())
 
     def test_wrong_tag_is_not_released(self):
-        sh(self.zl, "git", "tag", "-d", self.m.ZL_VERSION)
+        sh(self.zl, "git", "tag", "-d", self.m.PARTS_VERSION)
         self.assertFalse(self.m.zl_released())
 
     def test_hook_git_env_does_not_leak(self):

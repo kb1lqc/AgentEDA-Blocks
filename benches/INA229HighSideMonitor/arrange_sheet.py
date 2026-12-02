@@ -10,8 +10,8 @@ group boxes, paper and title blocks. Parts are selected by their Zener name (the
 every coordinate is computed from symbol pin geometry. Nothing here changes connectivity: gate it with the netlist
 diff (netcmp.py) after `pcb apply`. Same structure as benches/TPS48000HighSideSwitch/arrange_sheet.py.
 
-Helpers come from the zener-library tools; set ZL_TOOLS to the directory holding place.py, overlap.py, kicad_sexpr.py
-(default: ../zener-library/tools/schematic next to this repo, the ZL_VERSION release checkout). Passive text: tools/schematic/passive_text.py.
+Helpers come from the AgentEDA-Parts tools; set ZL_TOOLS to the directory holding place.py, overlap.py, kicad_sexpr.py
+(default: ../AgentEDA-Parts/tools/schematic next to this repo, the PARTS_VERSION release checkout). Passive text: tools/schematic/passive_text.py.
 Numbers on the sheets come from notes_rules.py (templates filled from values.json); update_notes.py keeps them current.
 
 Layout of the block sheet (INA229 mirrored in x: SPI pins face the SPI box, supply and sense pins face the sense taps):
@@ -27,7 +27,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-ZL = os.environ.get("ZL_TOOLS", str(REPO.parent / "zener-library" / "tools" / "schematic"))
+ZL = os.environ.get("ZL_TOOLS", str(REPO.parent / "AgentEDA-Parts" / "tools" / "schematic"))
 sys.path.insert(0, ZL)
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "tools" / "schematic"))
@@ -39,6 +39,7 @@ import stamp_hash  # noqa: E402
 import canon  # noqa: E402
 from place import Sheet  # noqa: E402
 
+# UUID seed (uuid5), not a repo name: kept from the old name so re-runs write the same UUIDs.
 NS = "circuit-blocks/INA229HighSideMonitor"
 DATE, REV, COMPANY, AUTHOR = "2026-11-17", "A", "Bryce Salmi Consulting", "Bryce Salmi"
 G = 1.27

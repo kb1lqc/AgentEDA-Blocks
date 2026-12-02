@@ -88,7 +88,7 @@ def run(root, zl, python=sys.executable):
     findings = []
     with tempfile.TemporaryDirectory(prefix="check_reports_") as tmp:
         copy_repo(root, tmp)
-        env = dict(os.environ, ZENER_LIBRARY=str(zl), PYTHONDONTWRITEBYTECODE="1")
+        env = dict(os.environ, AGENTEDA_PARTS=str(zl), PYTHONDONTWRITEBYTECODE="1")
         for name in names:
             docs = f"benches/{name}/docs/"
             script = Path(tmp) / "blocks" / name / "analysis.py"
