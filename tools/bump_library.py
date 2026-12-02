@@ -12,7 +12,7 @@ reachable from the library HEAD); `pcb sync`; tools/check_env.py; per bench `pcb
 paths and print its RESULT line (never pushes, never --no-verify).
 --skip-schematic: no pcb apply, no export_pdf, no stamping (machines without KiCad); check_sync is skipped too.
 --dry-run: print the planned `pcb add` lines and the version table, change nothing.
-Library path: --library, else $AGENTEDA_PARTS, else ../AgentEDA-Parts, else ../AgentEDA-Parts (as analysis/_zl.py).
+Library path: --library, else $AGENTEDA_PARTS, else ../AgentEDA-Parts (as analysis/_zl.py).
 """
 
 import argparse
