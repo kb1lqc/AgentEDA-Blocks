@@ -54,8 +54,9 @@ sys.path.insert(0, str(REPO))  # first, so `analysis` is the repo package and no
 
 from analysis import _zl  # noqa: F401  (side effect: puts AgentEDA-Parts on sys.path)
 from analysis._zl import PARTS_VERSION
-from lib import Param, inputs_section, load, unverified_inputs, wca
+from lib import Param, inputs_section, load, wca
 from analysis.md_pdf import write_report
+from analysis import _label
 from analysis._export import write_library_inputs
 from analysis import _bind
 from analysis import _eq
@@ -1838,7 +1839,8 @@ PRE_MD = _bind.preconditions_md(B, "14", mdtable)
 FINAL = HEADER + DESIGN_MD + md_summary + md + PRE_MD
 DOCS.mkdir(parents=True, exist_ok=True)
 FINAL += inputs_section()  # library rows read and their `verified` stamps (AgentEDA-Parts lib-api.md)
-write_report(MD_PATH, "\n".join(FINAL) + "\n", unverified=unverified_inputs())  # .md unless only the results date changed, then the PDF (md hash stamp)
+FINAL = _label.apply(FINAL)  # maturity label (AgentEDA-Parts docs/spec/labels.md): bullet + "Label" section
+write_report(MD_PATH, "\n".join(FINAL) + "\n")  # .md unless only the results date changed, then the PDF (md hash stamp)
 
 # %% [markdown]
 # ## values.json and console summary

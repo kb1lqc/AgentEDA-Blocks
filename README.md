@@ -72,8 +72,10 @@ flowchart TD
   BUMP --> V
 ```
 
-Until the datasheet numbers are stamped, a report says `PASS (UNVERIFIED INPUTS)`. The design may be fine, but it isn't
-signed off yet.
+Every report carries a computed label, for example `DRAFT · fp 3 UNCHECKED · 3 draft parts · 17 unstamped rows`:
+DRAFT while a part's footprint is not verified against its datasheet land pattern (or a part is a quick import), CHECKED
+when every machine check passes, REVIEWED when every row and formula it uses has a human stamp (AgentEDA-Parts
+`docs/spec/labels.md`). Labels are not failures; the verdicts stay PASS or FAIL.
 
 ### Reviewing datasheet numbers
 1. See which numbers a block uses that nobody has checked: `python3 tools/review_packet.py <Block> --out-dir <folder>`.
