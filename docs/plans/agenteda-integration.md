@@ -1,7 +1,7 @@
 # Epic: AgentEDA, an agentic EDA run from Claude Code
 
 > Prompt for Claude Code. Read all of it before you start. Work one phase per PR, in order. Each phase is its own
-> sub-issue. Stop and ask only where this plan says to. Revision 5: revised after three adversarial reviews, an EE/EDA
+> sub-issue. Stop and ask only where this plan says to. Revision 6 (phases restructured for speed; see "Review record"). Revision 5: revised after three adversarial reviews, an EE/EDA
 > expert review, a Claude Code platform review, a walkthrough from concept to layout handoff, and the mentor's answers
 > (see "Review record").
 
@@ -60,7 +60,7 @@ Each output carries two labels: **design maturity** (`DRAFT`, `CHECKED`, `REVIEW
   and the **provenance** of each number (page image or text). A composite's label is the lowest of its inputs.
 - **Shown everywhere.**
   - Every sheet's title block. The label goes in a text field the generator rewrites, and it is excluded from the
-    netlist diff (P0 spike).
+    netlist diff (spike at the start of P8).
   - The BOM (per line and overall), the report header, `status` and the PR summary.
   - The release tag annotation and the handoff manifest.
 - **Shown with its counts,** for example: `DRAFT · fp 2 DIFF · 4 draft parts · 210 unstamped rows · 3 unstamped
@@ -198,7 +198,7 @@ other package needs an ADR.
 - **Provisional dependencies.** A block or board may pin an unmerged Parts or Blocks commit SHA. That counts as an
   "unmerged dependency" and makes the label `DRAFT`. `agenteda release --provisional` tags a prototype release against
   provisional pins. `doctor` and `status` list every provisional pin until it is replaced by a tag. This keeps "same-day
-  prototype" true while the mentor alone merges to `main`. Verify in P0 that `pcb` can pin a SHA.
+  prototype" true while the mentor alone merges to `main`. Verify in P1 that `pcb` can pin a SHA.
 
 ### C2. The `agenteda` CLI
 The output contract applies to every command:
@@ -224,7 +224,7 @@ These facts were confirmed against the docs on 2026-12-02; re-fetch the full pag
 - **Packaging.** The manifest is `.claude-plugin/plugin.json`. Install with `/plugin install agenteda@<marketplace>`.
   Commands are written as skills (`/agenteda:<name>`). The `mentee` output style is in `output-styles/`.
 - **Status line.** It goes in each repo's committed `.claude/settings.json`, not in the plugin. It shows the session's
-  tokens and cost so far, the label and the count of running jobs. Verify the field names in P0.
+  tokens and cost so far, the label and the count of running jobs. Verify the field names at the start of P3.
 - **Install.** Locally, the plugin installs after the folder is trusted. In cloud sessions it is added on claude.ai.
   P3 includes a cloud smoke test.
 - **Subagents.** Each sets a `model`, a `tools` allowlist and `disallowedTools: Agent`.
@@ -427,25 +427,26 @@ Rules:
 
 | # | Phase | Done when |
 |---|---|---|
-| P0 | Spikes and ADR | Pass/fail results for: `pcb` nested blocks, 16 instances and refdes stability, SHA pins, old tags through a rename redirect, a title-block text field excluded from the netlist diff; plugin in cloud; status-line token fields; PDF delivery in CLI and cloud; terms of service for D5; a time budget per release hop (Parts to Blocks to board). The ADR and command map are written. |
-| P1 | Rename (R1: early) | New names everywhere, new tags, CI green. |
-| P2 | Honesty lock and labels | Evidence-bound `check_stamps` and `label.py` run from the required workflow. Forgery tests fail as they should. Both labels replace `PASS (UNVERIFIED INPUTS)`, with counts and live-versus-released. The `CLAUDE.md` files state the new policy. |
-| P3 | AgentEDA repo, plugin v1, CLI v1 | Installs locally and in cloud. One copy of each skill. `mentee` style and token status line. `status`, `verify`, `review list` with filters, `part new`, **`part quick`** and `jobs` work on the existing parts and blocks. `plugin validate` in CI. `CLAUDE.md` 40 lines or fewer. |
+| P1 | Rename (R1: early) | Spikes first: `pcb` fetches old tags through the rename redirect, and `pcb` can pin a commit SHA. New names everywhere in both repos, new tags, CI green. The plan is copied into AgentEDA as `docs/plan.md`, and a command map lists every existing tool and its future `agenteda` command. Both `CLAUDE.md` files state the new autonomy policy. |
+| P3 | AgentEDA plugin v1, CLI v1, basic labels | Spikes first: the plugin in a cloud session; the status-line token fields. Installs locally and in cloud. One copy of each skill. `mentee` style and token status line. `status`, `verify`, `review list` with filters, `part new`, **`part quick`** and `jobs` work on the existing parts and blocks. **`label.py` v1** computes DRAFT/CHECKED/REVIEWED and footprint state with counts, replacing `PASS (UNVERIFIED INPUTS)` in reports and `status`, and ships with `part quick`. `plugin validate` in CI. `CLAUDE.md` 40 lines or fewer. |
+
+There is no P0 or P2: their spikes moved to the start of the phase that needs each one, and the honesty lock is split
+between P3 (labels) and P4 (stamp hardening). Phase numbers are kept so the issues keep their names.
 
 **v2: parts at speed and the mentor loop.**
 
 | # | Phase | Done when |
 |---|---|---|
-| P4 | Intake and mentor loop | S1, S3, S4 fixtures pass. Fetcher, `cad import`, `part check` jobs, `part pinmux`, the connector, fuse and TVS specs, and the injection test work. `decisions.toml`, `design.toml` confirmation hashes, evidence records and `/lesson` routing work. |
-| P5 | Search and adapters | The S2 fixture passes, with a fallback without a key. Terms of service are checked. |
+| P4 | Intake and mentor loop | **Starts with the stamp hardening, before the agent fetches and imports on its own:** evidence-bound `check_stamps.py` and the label check run from a required workflow on `main` (pinned by SHA), and the forgery tests fail as they should. Spike first: how a PDF reaches the agent in the CLI and in cloud. Then: S1, S3, S4 fixtures pass. Fetcher, `cad import`, `part check` jobs, `part pinmux`, the connector, fuse and TVS specs, and the injection test work. `decisions.toml`, `design.toml` confirmation hashes, evidence records and `/lesson` routing work. |
+| P5 | Search and adapters | Spike first: terms of service for Digi-Key, Nexar/Octopart and Ultra Librarian. The S2 fixture passes, with a fallback without a key. Terms of service are checked. |
 
 **v3: constraints, hierarchy, the board, handoff.**
 
 | # | Phase | Done when |
 |---|---|---|
 | P6 | Constraints | Typed `design.toml` and `constraints confirm` work. UNCHECKED counts appear in verdict lines. Defaults are applied with the consolidation-compatibility script. The S6 fixture passes. |
-| P7 | Hierarchy | The corner rule with fixture, the retrofit of both blocks, `ports.toml`, `[[layout]]`, budgets, `netcheck`, `interface_check` work. `SwitchedSenseChannel`, `InputProtection`, the aux supply and MCU templates exist. Labels rise correctly. |
-| P8 | Board and handoff | The 16-channel board builds with provisional pins. Board analysis runs. `show`, `export`, `release` and `eco` work. The handoff package passes a checklist test. S5 runs end to end: DRAFT, provisional release, then CHECKED, then a tagged release. |
+| P7 | Hierarchy | Spike first: `pcb` nested pinned blocks and 16 instances (build time, stable refdes and netlist). The corner rule with fixture, the retrofit of both blocks, `ports.toml`, `[[layout]]`, budgets, `netcheck`, `interface_check` work. `SwitchedSenseChannel`, `InputProtection`, the aux supply and MCU templates exist. Labels rise correctly. |
+| P8 | Board and handoff | Spike first: a title-block label field excluded from the netlist diff, and a time budget per release hop. The 16-channel board builds with provisional pins. Board analysis runs. `show`, `export`, `release` and `eco` work. The handoff package passes a checklist test. S5 runs end to end: DRAFT, provisional release, then CHECKED, then a tagged release. |
 | P9 | Live site, watch, docs | `serve` with comments, Pages, `watch`, docs rewritten, nightly live scenarios. |
 
 ## Constraints (do not relax them)
@@ -495,3 +496,6 @@ Rules:
     MCU templates; `fuse_check`; pin-move cards; connector, fuse and TVS specs; `part pinmux`; `[[layout]]`; the
     handoff package; `eco`; review filters; `/lesson` routing; `show` and `export` moved earlier; the M7 retrofit;
     UNCHECKED counts in every verdict.
+- **Revision 6:** phases restructured for speed. P0 (spikes and ADR) and P2 (honesty lock) are no longer separate
+  phases. Each spike runs at the start of the phase that needs it. Basic computed labels ship in P3 with
+  `part quick`. Stamp hardening opens P4, before the agent fetches and imports on its own. v1 is now P1 and P3.
