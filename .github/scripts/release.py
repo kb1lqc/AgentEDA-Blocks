@@ -3,7 +3,10 @@
 Usage: release.py <plan.json> [--version vX.Y.Z --label <repo name>] [--push]
 Only package paths under components/ or blocks/ are tagged; the root package wave (it would rewrite the root pcb.toml)
 is never tagged here (AgentEDA-Blocks #9). --version adds the repo release tag "<label> vX.Y.Z" on the same commit.
-Without --push it only prints the plan. Prints a Markdown table for the job summary; exits 1 on any problem."""
+Without --push it only prints the plan. Prints a Markdown table for the job summary; exits 1 on any problem.
+With --push it also creates a GitHub Release (generated notes) so the repo page shows the newest release, not an old
+one: for the repo version tag when --version is given (marked Latest), else for each blocks/ tag (the last marked
+Latest); component tags get none. Needs `gh` with GH_TOKEN (the workflow passes github.token)."""
 import json
 import re
 import subprocess
@@ -12,6 +15,20 @@ import sys
 
 def git(*a):
     return subprocess.run(["git", *a], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def release_plan(tags, version):
+    """[(tag, title, latest)] for the GitHub Releases to create: the repo version tag alone when there is one, else every
+    blocks/ tag, the last marked latest. Component tags never get a Release (too many; the repo tag stands for them)."""
+    if version:
+        return [(t, m, True) for t, m in tags if t == version]
+    blocks = [(t, m) for t, m in tags if t.startswith("blocks/")]
+    return [(t, m, i == len(blocks) - 1) for i, (t, m) in enumerate(blocks)]
+
+
+def gh_release(tag, title, latest):
+    subprocess.run(["gh", "release", "create", tag, "--verify-tag", "--title", title, "--generate-notes",
+                    f"--latest={'true' if latest else 'false'}"], check=True, capture_output=True, text=True)
 
 
 def main(argv):
@@ -38,6 +55,9 @@ def main(argv):
         print("Nothing to release: every package is already tagged at its current content.")
         return 0
     print("| Tag | Message |", "|---|---|", *[f"| `{t}` | {m} |" for t, m in tags], sep="\n")
+    rels = release_plan(tags, version)
+    if rels:
+        print("", "GitHub Release(s): " + ", ".join(f"`{t}`{' (Latest)' if latest else ''}" for t, _, latest in rels))
     if skipped:
         print("", f"Not tagged on purpose (root package wave, AgentEDA-Blocks #9): {', '.join(f'`{t}`' for t in skipped)}")
     if clash:
@@ -47,6 +67,8 @@ def main(argv):
         for t, m in tags:
             git("tag", "-a", t, "HEAD", "-m", m)
         git("push", "origin", *[t for t, _ in tags])
+        for t, title, latest in rels:
+            gh_release(t, title, latest)
     return 0
 
 
