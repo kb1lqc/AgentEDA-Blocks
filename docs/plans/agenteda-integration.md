@@ -1,7 +1,7 @@
 # Epic: AgentEDA, an agentic EDA run from Claude Code
 
 > Prompt for Claude Code. Read all of it before you start. Work one phase per PR, in order. Each phase is its own
-> sub-issue. Stop and ask only where this plan says to. Revision 6 (phases restructured for speed; see "Review record"). Revision 5: revised after three adversarial reviews, an EE/EDA
+> sub-issue. Stop and ask only where this plan says to. Revision 7 (build the real board early; schematic track; part sourcing; see "Review record"). Revision 5: revised after three adversarial reviews, an EE/EDA
 > expert review, a Claude Code platform review, a walkthrough from concept to layout handoff, and the mentor's answers
 > (see "Review record").
 
@@ -197,7 +197,9 @@ other package needs an ADR.
   through the redirect.
 - **Provisional dependencies.** A block or board may pin an unmerged Parts or Blocks commit SHA. That counts as an
   "unmerged dependency" and makes the label `DRAFT`. `agenteda release --provisional` tags a prototype release against
-  provisional pins. `doctor` and `status` list every provisional pin until it is replaced by a tag. This keeps "same-day
+  provisional pins. `doctor` and `status` list every provisional pin until it is replaced by a tag. **`agenteda promote`** turns
+  every provisional pin into tags in dependency order (Parts, then Blocks, then the board). It opens the bump PRs and
+  gives the mentor one ordered list of merges. This keeps "same-day
   prototype" true while the mentor alone merges to `main`. Verify in P1 that `pcb` can pin a SHA.
 
 ### C2. The `agenteda` CLI
@@ -211,12 +213,14 @@ The output contract applies to every command:
 | Command | Phase |
 |---|---|
 | `status [--brief]`, `verify`, `review list [--by-cause\|--layout-critical\|--feeds]`, `part new`, `part status` | P3 |
-| `part quick <MPN\|pdf>` (DRAFT import using `scaffold.py` and the existing briefs), `jobs` (the check queue) | P3 |
+| `part quick <MPN\|pdf>` (DRAFT import using `scaffold.py` and the existing briefs), `jobs` (the check queue), minimal `show` (wraps `render.sh` and `export_pdf.sh`) | P3 |
+| `sch place\|check\|review` (schematic track, C12) | SCH, grows with B1 |
+| `promote` | B1 |
 | `source fetch\|identify`, `cad import`, `part check` (to CHECKED), `family new`, `series import`, `part pinmux` | P4 |
 | `source search` | P5 |
 | `constraints check`, `constraints confirm` | P6 |
 | `budget`, `netcheck`, `faults` | P7 |
-| `show`, `export`, `release [--provisional]`, `eco` | P8 |
+| `export`, `release [--provisional]`, `eco` | P8 |
 | `serve`, `watch` | P9 |
 
 ### C3. Claude Code plugin
@@ -265,9 +269,18 @@ These facts were confirmed against the docs on 2026-12-02; re-fetch the full pag
 ### C4. Part intake: fast first, checked by a job
 1. **Ways in:** a part number, a search (P5), or a PDF from the mentor.
 2. **`part quick` (DRAFT, minutes).**
-   - Fetch, identify the orderables, and generate the symbol from the datasheet pin table.
-   - Footprint from vendor CAD (Ultra Librarian or the manufacturer), checked for pad count, size, pitch, thermal pad
-     and pin 1. The result sets the footprint state.
+   - Fetch, and identify the orderables.
+   - **Symbol (verified 2026-12-02: `scaffold.py` requires a vendor `.kicad_sym` and `.kicad_mod`; no symbol generator
+     exists).**
+     - P3: the vendor symbol (or one the mentor drops in), checked against the datasheet pin table with the existing
+       `pins_from_sym.py`. A mismatch keeps the part DRAFT, with the differences listed.
+     - P4: `sym gen` generates the symbol from the datasheet pin table, including multi-unit symbols for MCUs grouped
+       by function. This fulfils M5; the vendor symbol becomes a cross-check.
+   - **Footprint.**
+     - P3: matched by package from KiCad 10's stock footprint library, or a vendor file the mentor drops in.
+     - P5: Ultra Librarian or manufacturer CAD.
+     - Every source is checked against the datasheet land pattern (pad count, size, pitch, thermal pad, pin 1), and
+       the result sets the footprint state.
    - Extract the rows a first analysis run needs, using `used_inputs()` and not text matching (it missed 69 of 199
      rows in the `risk_rank` audit).
    - Record the extracted-row set and each row's provenance.
@@ -358,14 +371,15 @@ chat or memory.
 
 ### C9. Visuals and the layout handoff
 - **Viewing.**
-  - `show` gives a path or link, and `export` writes the BOM, netlist, PDF and SVG. Minimal versions arrive in P8,
-    so the board is viewable when it is built.
+  - `show` gives a path or link (a minimal version in P3 wraps the existing `render.sh` and `export_pdf.sh`). `export`
+    writes the BOM, netlist, PDF and SVG (P8).
   - `serve` (P9) is the live site: hierarchy, sheets, labels, review list. A comment can point at a refdes or net id
     and becomes a request in the conversation.
   - Pages and Artifacts never publish datasheet PDFs or vendor CAD.
 - **The handoff package.** `release` writes `handoff/<tag>/` with a `MANIFEST.toml`:
   - the KiCad schematic and netlist, in the format KiCad 10 "Update PCB from Schematic" consumes, plus documented
-    import steps (no `.kicad_pcb` is produced; D4);
+    import steps (no `.kicad_pcb` is produced; D4). **Gate:** `netcmp.py` shows the handoff schematic's netlist equals
+    the `pcb build` netlist from the `.zen`, so the presentation sheets cannot diverge from the truth;
   - a BOM per variant: MPN, refdes, DNP, alternates, footprint state, label;
   - footprints and 3D models with their footprint state;
   - `layout-requirements.md` generated from `[[layout]]`: net classes, current per net, voltage and creepage,
@@ -390,6 +404,28 @@ chat or memory.
 - **Also write:** `docs/cli.md`, `docs/workflow.md`, `docs/design-toml.md`, `docs/sources.md`, `docs/labels.md`,
   `docs/handoff.md`.
 
+### C12. Schematic track (readable KiCad sheets at board scale)
+The schematic is what the mentor looks at most, so it has its own track.
+- **Today** (verified 2026-12-02): `pcb apply` generates the sheets. A Sonnet agent pre-plans each sheet and writes a
+  placement script with `place.py`, and a fresh Sonnet reviews the renders (`docs/briefs/schematic-capture.md`).
+  That works for a block of about 10 parts, but it is slow and token-heavy for an MCU with 100+ pins, 16 channel
+  sheets, protection and connectors.
+- **Make it deterministic.** `sch place` applies **layout templates** for recurring sheet types:
+  - a block-diagram top sheet;
+  - a repeated channel sheet (laid out once, stamped per instance with `stamp_block.py`);
+  - an MCU sheet with pin groups by function;
+  - a power and protection sheet;
+  - a connector sheet.
+  Templates read the `[structure]` sheet plan (grouping, flow, naming) and the `schematic-style` rules, so the mentor's
+  structural constraints decide the layout.
+- **Check, then fix, by script.** `sch check` runs `overlap.py`, ERC, dangling-pin and label-pitch checks and prints
+  only the findings. The agent fixes them with small placement edits. A single image read, at the end, judges
+  readability.
+- **Review in place.** `sch review` renders each sheet for the mentor (`show`, later `serve`). A comment on a refdes or
+  net becomes a request.
+- **Measure:** review rounds per sheet and tokens per sheet on the reference board. A new template is added when the
+  board shows a sheet type that keeps costing rounds (the rule of two).
+
 ## Deterministic first (the token contract)
 
 The agent spends tokens only on what needs judgment or vision. Everything repeatable is a script it calls.
@@ -406,6 +442,10 @@ The agent spends tokens only on what needs judgment or vision. Everything repeat
 
 Rules:
 - **No arithmetic in prose.** Every number the agent states comes from a run or a cite (C7).
+- **Light equation records while DRAFT.** A new equation still has to be a registered function (no inline
+  arithmetic), but a DRAFT record needs only the function and a one-line record. The full record and the worked card
+  are written when the equation is put up for a stamp (needed for REVIEWED). This keeps the Blocks rules and removes
+  their cost from fast work.
 - **The agent reads summaries, not files.** It uses `--json` and verdict lines, never whole logs, generated files or
   renders, except an image it must judge.
 - **Rule of two.** When the agent does the same multi-step operation twice by hand, `/agenteda:lesson` proposes a
@@ -421,6 +461,14 @@ Rules:
   schematic generation, check jobs, and PDF identification. The mitigations: page crops cached per part, one
   extraction per table, one instance plus its config, and jobs that run only when queued.
 
+## Success measures (is it 10x?)
+Recorded on the first real board (B1) and on the reference board, so later phases are judged on data:
+- hours from concept to a DRAFT handoff package;
+- mentor minutes per stage (brief, cards, schematic review, stamps);
+- tokens per stage, from the status line and the PR summaries;
+- schematic review rounds per sheet;
+- defects the mentor found that the machine checks missed (each one becomes a check or a `/lesson`).
+
 ## Phases (one sub-issue and PR each; "gates" means broken-state and honesty gates only)
 
 **v1: today's parts and blocks driven from Claude Code, with labels and fast import.**
@@ -431,22 +479,34 @@ Rules:
 | P3 | AgentEDA plugin v1, CLI v1, basic labels | Spikes first: the plugin in a cloud session; the status-line token fields. Installs locally and in cloud. One copy of each skill. `mentee` style and token status line. `status`, `verify`, `review list` with filters, `part new`, **`part quick`** and `jobs` work on the existing parts and blocks. **`label.py` v1** computes DRAFT/CHECKED/REVIEWED and footprint state with counts, replacing `PASS (UNVERIFIED INPUTS)` in reports and `status`, and ships with `part quick`. `plugin validate` in CI. `CLAUDE.md` 40 lines or fewer. |
 
 There is no P0 or P2: their spikes moved to the start of the phase that needs each one, and the honesty lock is split
-between P3 (labels) and P4 (stamp hardening). Phase numbers are kept so the issues keep their names.
+between P3 (labels) and P4 (stamp hardening). Phase numbers are kept so the issues keep their names. P3 also delivers
+the minimal `show` and P3-level part sourcing (vendor or dropped-in symbol checked against the pin table; KiCad stock
+footprint by package).
 
-**v2: parts at speed and the mentor loop.**
+**Then build a real board (B1), and let it pull the rest.**
 
 | # | Phase | Done when |
 |---|---|---|
-| P4 | Intake and mentor loop | **Starts with the stamp hardening, before the agent fetches and imports on its own:** evidence-bound `check_stamps.py` and the label check run from a required workflow on `main` (pinned by SHA), and the forgery tests fail as they should. Spike first: how a PDF reaches the agent in the CLI and in cloud. Then: S1, S3, S4 fixtures pass. Fetcher, `cad import`, `part check` jobs, `part pinmux`, the connector, fuse and TVS specs, and the injection test work. `decisions.toml`, `design.toml` confirmation hashes, evidence records and `/lesson` routing work. |
+| B1 | First real board | Starts right after P3. The mentor picks the board: the 16-channel reference board, or a smaller real board needed now. The board is built through the plugin with what exists. Every friction point is logged as an issue tagged `pulled-by-B1`, and the backlog phases below are worked in the order the board needs them, not in number order. `promote` exists once the board has provisional pins. Success measures are recorded at each board milestone. Done when the board reaches a DRAFT handoff package. |
+| SCH | Schematic track (C12) | Runs alongside B1. Templates for the sheet types B1 uses; `sch place`, `sch check`, `sch review`. Done when the B1 board's sheets pass `sch check` with no findings, and its review rounds per sheet are recorded. |
+
+**Backlog (pulled by B1; numbered for reference, not order).** P8's handoff package is the finish line for the
+reference board.
+
+**Backlog, group v2: parts at speed and the mentor loop.**
+
+| # | Phase | Done when |
+|---|---|---|
+| P4 | Intake and mentor loop | **Starts with the stamp hardening, before the agent fetches and imports on its own:** evidence-bound `check_stamps.py` and the label check run from a required workflow on `main` (pinned by SHA), and the forgery tests fail as they should. Spike first: how a PDF reaches the agent in the CLI and in cloud. Then: S1, S3, S4 fixtures pass. `sym gen` generates symbols from the datasheet pin table (multi-unit for MCUs). Fetcher, `cad import`, `part check` jobs, `part pinmux`, the connector, fuse and TVS specs, and the injection test work. `decisions.toml`, `design.toml` confirmation hashes, evidence records and `/lesson` routing work. |
 | P5 | Search and adapters | Spike first: terms of service for Digi-Key, Nexar/Octopart and Ultra Librarian. The S2 fixture passes, with a fallback without a key. Terms of service are checked. |
 
-**v3: constraints, hierarchy, the board, handoff.**
+**Backlog, group v3: constraints, hierarchy, the board, handoff.**
 
 | # | Phase | Done when |
 |---|---|---|
 | P6 | Constraints | Typed `design.toml` and `constraints confirm` work. UNCHECKED counts appear in verdict lines. Defaults are applied with the consolidation-compatibility script. The S6 fixture passes. |
 | P7 | Hierarchy | Spike first: `pcb` nested pinned blocks and 16 instances (build time, stable refdes and netlist). The corner rule with fixture, the retrofit of both blocks, `ports.toml`, `[[layout]]`, budgets, `netcheck`, `interface_check` work. `SwitchedSenseChannel`, `InputProtection`, the aux supply and MCU templates exist. Labels rise correctly. |
-| P8 | Board and handoff | Spike first: a title-block label field excluded from the netlist diff, and a time budget per release hop. The 16-channel board builds with provisional pins. Board analysis runs. `show`, `export`, `release` and `eco` work. The handoff package passes a checklist test. S5 runs end to end: DRAFT, provisional release, then CHECKED, then a tagged release. |
+| P8 | Board and handoff | Spike first: a title-block label field excluded from the netlist diff, and a time budget per release hop. The 16-channel board builds with provisional pins. Board analysis runs. `export`, `release` and `eco` work. The handoff package passes a checklist test, and `netcmp.py` shows its netlist equals the `pcb build` netlist. S5 runs end to end: DRAFT, provisional release, then CHECKED, then a tagged release. |
 | P9 | Live site, watch, docs | `serve` with comments, Pages, `watch`, docs rewritten, nightly live scenarios. |
 
 ## Constraints (do not relax them)
@@ -499,3 +559,12 @@ between P3 (labels) and P4 (stamp hardening). Phase numbers are kept so the issu
 - **Revision 6:** phases restructured for speed. P0 (spikes and ADR) and P2 (honesty lock) are no longer separate
   phases. Each spike runs at the start of the phase that needs it. Basic computed labels ship in P3 with
   `part quick`. Stamp hardening opens P4, before the agent fetches and imports on its own. v1 is now P1 and P3.
+- **Revision 7,** from a final critical review against the mentor's goals:
+  - **Build early.** A real board (B1) is built right after P3, and P4 to P9 become a backlog it pulls from (the
+    mentor asked for reps).
+  - **Schematic track.** Added (C12 and SCH): deterministic sheet templates, scripted checks, and a measured number of
+    review rounds.
+  - **Part sourcing fixed to match the code.** `scaffold.py` needs vendor files and no symbol generator exists, so P3
+    checks vendor symbols against the pin table, uses KiCad stock footprints by package, and P4 adds `sym gen`.
+  - **Smaller additions:** `promote` for the three-repo release chain; a minimal `show` moved to P3; light equation
+    records while DRAFT; a `netcmp` gate tying the handoff netlist to the `.zen`; success measures.
