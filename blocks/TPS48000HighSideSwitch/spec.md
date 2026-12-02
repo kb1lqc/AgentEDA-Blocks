@@ -35,7 +35,7 @@ to read PGOOD_N or wait for it** (designer, 2026-11-15). During turn-on the FET 
 
 Worst-case analysis: `blocks/TPS48000HighSideSwitch/analysis.py` (per instance: `--params`, `--out`) -> for the bench,
 `benches/TPS48000HighSideSwitch/docs/design-analysis.md` and charts and `values.json` in
-`benches/TPS48000HighSideSwitch/docs/design-analysis/` (all min/max corners; every datasheet number from the zener-library
+`benches/TPS48000HighSideSwitch/docs/design-analysis/` (all min/max corners; every datasheet number from the AgentEDA-Parts
 release that carries it, `analysis/_zl.py`, with its cite). Design values are the instance configs and parts in the
 `.zen` (binding: `docs/spec/blocks.md`); `params.json` holds only analysis inputs. Results, margins and status: the
 generated account below; every number lives in the report and `values.json`.
@@ -151,7 +151,7 @@ passives 0603 or larger. The shunt (2512) is unique for accuracy and power reaso
 
 **Schematic deliverable**
 - The block is a reusable hierarchical sub-sheet (`Project()` in the module; child sheet `eda/TPS.kicad_sch` for
-  instance `TPS`), drawn to the house style: `docs/style-notes.md` and the zener-library `schematic-style` skill.
+  instance `TPS`), drawn to the house style: `docs/style-notes.md` and the AgentEDA-Parts `schematic-style` skill.
 - Title block filled (title, revision, date, company, author, repo + commit, sheet description).
 - Engineering notes and titled group boxes whose numbers come only from the spec and the worst-case analysis report.
 - A titled **LOAD TURN-ON RATING** note box on the reference sheet, beside the FET: any load behaviour, 12-40 V, up to
@@ -160,7 +160,7 @@ passives 0603 or larger. The shunt (2512) is unique for accuracy and power reaso
 - Checks: `pcb apply schematic` twice (second unchanged), `pcb build -Dwarnings` exit 0, KiCad ERC reviewed.
 
 **Library dependency**
-- zener-library packages TPS48000QDGXQ1, ISC035N10NM5LF2 (carries the SOA curve rows, `id_lin_50v_10ms` and the
+- AgentEDA-Parts packages TPS48000QDGXQ1, ISC035N10NM5LF2 (carries the SOA curve rows, `id_lin_50v_10ms` and the
   pin-pair `v_<key>` configs), WSK2512-LOW, GCM188, GCM21B (bootstrap capacitor), ERJ-3EKF (versions in `pcb.toml`,
   tool-managed). Python analysis: the release `analysis/_zl.py` pins (the account names it). All symbols are KiCad 10
   format, required by `pcb apply`.
@@ -174,7 +174,7 @@ The designer asked for the build to proceed without stopping; each of these woul
   stocked.
 - D2 Library pinning (re-pinned at the 2026-11-17 release): Zener deps are the released packages ISC035N10NM5LF2 0.3.0
   and TPS48000QDGXQ1 0.3.0; Python analysis and the schematic helpers (`place.py`, `overlap.py`, `kicad_sexpr.py`) come
-  from zener-library v0.4.0. Before the release the Zener deps were pinned to dev pseudo-version commit f563e7e and
+  from AgentEDA-Parts v0.4.0. Before the release the Zener deps were pinned to dev pseudo-version commit f563e7e and
   the analysis ran on `feat/isc035-soa` @ 0426982.
 - D3 (SUPERSEDED by D14) Bootstrap 3 x 100 nF instead of 2: the GCM188 DC-bias loss is not bounded in the library and 2 x 100 nF leaves little room above the 156 nF minimum after any loss; same BOM line, one more part.
   little room above the 156 nF minimum after any loss; same BOM line, one more part.
@@ -182,7 +182,7 @@ The designer asked for the build to proceed without stopping; each of these woul
 - D5 (SUPERSEDED by D13: 100 V) 6.8 nF capacitors: C0G/NP0 0603 (GCM188 C0G) if the library catalog has it, for timer and slew accuracy; otherwise X7R with its drift in the analysis (see the build report).
   otherwise X7R with its drift in the analysis (see the build report).
 - D7 Library change for pin-pair checks: the wrappers checked FET VGS and TPS CS+/CS- with independent net ranges,
-  which no high-side design can pass; added optional `v_<key>` configs fed by this analysis (zener-library PR #14).
+  which no high-side design can pass; added optional `v_<key>` configs fed by this analysis (AgentEDA-Parts PR #14).
   That change was pinned to dev pseudo-version commit f563e7e until the 2026-11-17 release; ISC035 and TPS48000 are now
   on their released v0.3.0 packages, and the Zener deps no longer carry a pseudo-version.
 - D8 Divider includes the ERJ-3EKF solder-heat BOL in the judged windows (ee-design): reselected 536 k / 30.1 k /
@@ -196,8 +196,8 @@ The designer asked for the build to proceed without stopping; each of these woul
   pair is then declared at +/-(100 A x R_hi) (`v_cs_pair_range`). Without reverse blocking the block cannot limit
   that current itself; the board meets it (source and wiring impedance, fusing).
 - D11 The re-runnable placement generator for the reference sheet lives with its bench
-  (`benches/TPS48000HighSideSwitch/arrange_sheet.py`), using the generic `place.py` helpers (zener-library PR #12, released in v0.4.0)
-  through `ZL_TOOLS` (default `../zener-library/tools/schematic`, zener-library v0.4.0); block-specific scripts stay out
+  (`benches/TPS48000HighSideSwitch/arrange_sheet.py`), using the generic `place.py` helpers (AgentEDA-Parts PR #12, released in v0.4.0)
+  through `ZL_TOOLS` (default `../AgentEDA-Parts/tools/schematic`, AgentEDA-Parts v0.4.0); block-specific scripts stay out
   of the shared `tools/`.
 - D6 Agent models: Haiku for the Zener module and bench; Sonnet for `analysis.py` (size and accuracy) and for
   placement; fresh Haiku verifiers; fresh Sonnet adversarial review.
@@ -210,7 +210,7 @@ The designer asked for the build to proceed without stopping; each of these woul
 
 ## Results account (generated)
 
-Bench reference instance `TPS`, from `benches/TPS48000HighSideSwitch/docs/design-analysis.md` (zener-library v0.10.0). Library rows read by the analysis: 150; checked by a person (current human stamp): **45 of 150**; the rest carry a machine `verified` stamp or none. The library does not attribute rows to individual results, so the count is per analysis, not per row below.
+Bench reference instance `TPS`, from `benches/TPS48000HighSideSwitch/docs/design-analysis.md` (AgentEDA-Parts v0.10.0). Library rows read by the analysis: 150; checked by a person (current human stamp): **45 of 150**; the rest carry a machine `verified` stamp or none. The library does not attribute rows to individual results, so the count is per analysis, not per row below.
 
 | Requirement | Result (worst case) | Limit | Margin | Status | Rests on (assumption / estimate) | Open items | Section |
 |---|---|---|---|---|---|---|---|
@@ -339,7 +339,7 @@ Topology preconditions: 16 (`blocks/TPS48000HighSideSwitch/topology.toml`), chec
 - `OI-LOADS` **Loads drawing current during turn-on:** handled by the Load turn-on rating table (all behaviours 12-40 V at up to
   6 A). Constant-power loads (converters) draw more current at low voltage once their lockout releases; the
   table relies on their lockout and soft-start, which belong to the load, not this block.
-- `OI-LIBRARY` **Library release:** for a later release, bump `ZL_VERSION` and the Zener `pcb.toml` dependencies
+- `OI-LIBRARY` **Library release:** for a later release, bump `PARTS_VERSION` and the Zener `pcb.toml` dependencies
   together. The UVLO/OV ladder order in an older library `calc.py` docstring is superseded by DS Fig 7-5.
 - `OI-SHUNT-BOL` **Shunt BOL terms:** `perf_solder_heat` total limit is +/-(0.5 % of R + `perf_offset_ohm` 0.0005 ohm), a fixed term
   that dominates a 4 mohm shunt; TCR `tcr_3m_4m9` +/-75 ppm/degC has no stated reference temperature (DS p.2).
@@ -356,4 +356,4 @@ Topology preconditions: 16 (`blocks/TPS48000HighSideSwitch/topology.toml`), chec
 - `OI-R2-PULSE` **R2 single-pulse rating (NOT BOUNDED):** the ERJ-3EKF library part has no pulse row. The C1 dump at turn-off or on a hard short (`c1_dump_peak_a`, `c1_dump_energy_uj`, `c1_dump_tau_ns`, `c1_dump_peak_w`) is a single pulse in R2. The DS circuit (p.16, "~10 ohm") is used as drawn. Open: pick a pulse-rated resistor or get the pulse curve.
 - `OI-PD-SINK` **PD peak sink (NOT BOUNDED):** DS p.7 prints I(PD) peak 2 A typical only (`i_pd_peak`). The C1 dump peak (`c1_dump_peak_a`) is above that typical value. It is reported, not judged, because the sink has no bound.
 - `OI-CBST` **CBST DC-bias and aging loss (NOT BOUNDED):** the GCM21B 470 nF CBST is judged at its low corner only. It tolerates `cbst_dc_bias_allow_frac` of loss before the eq. 4 minimum (`cbst_min_nf`) is missed. Verify on built units (BST ripple) or from the manufacturer's DC-bias tool; the same holds for the GCM188 VS and SRC bypass capacitors.
-- `OI-CGATE` **C_GATE rating uses net ranges (library change needed):** the capacitor wrappers (GCM188, GCM21B) take no `v_across` config, unlike the ERJ and the TPS and ISC wrappers. C_GATE's rating check therefore uses the net ranges (59 V against 100 V, PASS, conservative) and not `v_c1_max_v`. Fix: add an optional `v_across` config to the Murata capacitor wrappers (zener-library change, then release).
+- `OI-CGATE` **C_GATE rating uses net ranges (library change needed):** the capacitor wrappers (GCM188, GCM21B) take no `v_across` config, unlike the ERJ and the TPS and ISC wrappers. C_GATE's rating check therefore uses the net ranges (59 V against 100 V, PASS, conservative) and not `v_c1_max_v`. Fix: add an optional `v_across` config to the Murata capacitor wrappers (AgentEDA-Parts change, then release).

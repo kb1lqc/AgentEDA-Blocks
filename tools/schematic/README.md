@@ -12,4 +12,4 @@ Each script documents itself (`--help` or header). All run on copies where noted
 
 - `../check_env.py`: fast env and naming checks (pcb-version, nested `[workspace]`, ZL checkout and dep tags, `*.lck`, `--no-open`, rail names, title blocks, passive size); runs on every commit. `../check_reports.py`: regenerates each bench report in a temp copy and compares `design-analysis.md` and `values.json` byte for byte. Accepted findings: `../known_findings.toml`.
 
-Generic helpers (render, ERC summary, netlist diff, `place.py`, `overlap.py`) live in zener-library `tools/schematic/`; facts and workflow: `../zener-library/docs/spec/pcb-toolchain.md`, `docs/briefs/schematic-capture.md`.
+Generic helpers (render, ERC summary, netlist diff, `place.py`, `overlap.py`) live in AgentEDA-Parts `tools/schematic/`; facts and workflow: `../AgentEDA-Parts/docs/spec/pcb-toolchain.md`, `docs/briefs/schematic-capture.md`.

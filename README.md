@@ -6,8 +6,8 @@ Small, proven pieces of circuit that you drop onto a board instead of redesignin
 
 Each block is a finished mini-design (say, a current monitor) written in [Zener](https://docs.pcb.new). It comes with
 a worst-case analysis that shows how the circuit behaves at its limits, a test board, and a reference schematic. The
-parts inside come from the component library, [AgentEDA-Parts](https://github.com/kb1lqc/AgentEDA-Parts) (still
-called `zener-library` in the code for now).
+parts inside come from the component library, [AgentEDA-Parts](https://github.com/kb1lqc/AgentEDA-Parts) (formerly
+`zener-library`; this repo was `circuit-blocks`).
 
 The idea behind it: AI agents do the writing and the number-crunching, and **a person checks the things a machine can't**,
 such as a value read off a datasheet page or the formula behind a result. Nothing is called checked until a person has
@@ -106,9 +106,9 @@ You need `pcb` 0.4.x ([install](https://docs.pcb.new)), Python 3.12 with matplot
 
 ```sh
 git clone https://github.com/kb1lqc/AgentEDA-Blocks.git
-# The component library goes in a folder next to this repo, at the version pinned in analysis/_zl.py (ZL_VERSION):
-git clone --branch "$(sed -n 's/^ZL_VERSION = "\(.*\)"/\1/p' AgentEDA-Blocks/analysis/_zl.py)" \
-  https://github.com/kb1lqc/zener-library.git zener-library
+# The component library goes in a folder next to this repo, at the version pinned in analysis/_zl.py (PARTS_VERSION):
+git clone --branch "$(sed -n 's/^PARTS_VERSION = "\(.*\)"/\1/p' AgentEDA-Blocks/analysis/_zl.py)" \
+  https://github.com/kb1lqc/AgentEDA-Parts.git AgentEDA-Parts
 git -C AgentEDA-Blocks config core.hooksPath tools/git      # checks run automatically on commit
 python3.12 -m venv .venv && .venv/bin/pip install matplotlib
 ```
@@ -116,12 +116,12 @@ python3.12 -m venv .venv && .venv/bin/pip install matplotlib
 Activate the venv in every terminal you use for these tools (`source .venv/bin/activate`), and check `python3 --version`
 says 3.12. Two errors you may meet:
 - `every state shows UNKNOWN` or `running Python 3.14`: you're not on 3.12.
-- `library ... has no lib/equations.py`: your library checkout isn't at the `ZL_VERSION` tag. Re-clone it, or set
-  `ZENER_LIBRARY` to a clean checkout of that tag, and run `python3 tools/check_env.py`.
+- `library ... has no lib/equations.py`: your library checkout isn't at the `PARTS_VERSION` tag. Re-clone it, or set
+  `AGENTEDA_PARTS` to a clean checkout of that tag, and run `python3 tools/check_env.py`.
 
 Why Python 3.12: the stamps depend on how Python reads the code, and that differs between versions. On any other
 version the stamps show UNKNOWN and stamping is refused. Keep the library outside this repo (`pcb` refuses nested
-projects); set `ZENER_LIBRARY` if yours lives elsewhere.
+projects); set `AGENTEDA_PARTS` if yours lives elsewhere.
 
 ## Everyday commands
 

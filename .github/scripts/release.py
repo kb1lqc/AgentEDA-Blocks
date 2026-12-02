@@ -2,7 +2,7 @@
 """Create the release tags `pcb publish --check` proposes, exactly as printed (annotated, name and message), on HEAD.
 Usage: release.py <plan.json> [--version vX.Y.Z --label <repo name>] [--push]
 Only package paths under components/ or blocks/ are tagged; the root package wave (it would rewrite the root pcb.toml)
-is never tagged here (circuit-blocks #9). --version adds the repo release tag "<label> vX.Y.Z" on the same commit.
+is never tagged here (AgentEDA-Blocks #9). --version adds the repo release tag "<label> vX.Y.Z" on the same commit.
 Without --push it only prints the plan. Prints a Markdown table for the job summary; exits 1 on any problem."""
 import json
 import re
@@ -39,7 +39,7 @@ def main(argv):
         return 0
     print("| Tag | Message |", "|---|---|", *[f"| `{t}` | {m} |" for t, m in tags], sep="\n")
     if skipped:
-        print("", f"Not tagged on purpose (root package wave, circuit-blocks #9): {', '.join(f'`{t}`' for t in skipped)}")
+        print("", f"Not tagged on purpose (root package wave, AgentEDA-Blocks #9): {', '.join(f'`{t}`' for t in skipped)}")
     if clash:
         print("", f"❌ Already exist: {', '.join(clash)}")
         return 1

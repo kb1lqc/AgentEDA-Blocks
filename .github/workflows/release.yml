@@ -23,21 +23,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      KICAD_CLI: ${{ github.workspace }}/circuit-blocks/.github/scripts/kicad-cli
+      KICAD_CLI: ${{ github.workspace }}/AgentEDA-Blocks/.github/scripts/kicad-cli
       CHROME: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
         with:
-          path: circuit-blocks
+          path: AgentEDA-Blocks
           fetch-depth: 0
           fetch-tags: true
       - id: zl
-        run: echo "ref=$(sed -n 's/^ZL_VERSION = "\(.*\)"/\1/p' circuit-blocks/analysis/_zl.py)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(sed -n 's/^PARTS_VERSION = "\(.*\)"/\1/p' AgentEDA-Blocks/analysis/_zl.py)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
-          repository: kb1lqc/zener-library
+          repository: kb1lqc/AgentEDA-Parts
           ref: ${{ steps.zl.outputs.ref }}
-          path: zener-library
+          path: AgentEDA-Parts
           fetch-depth: 0
           fetch-tags: true
       - uses: actions/setup-python@v5
@@ -48,15 +48,15 @@ jobs:
           pip install --quiet matplotlib
           sudo apt-get install -y --no-install-recommends poppler-utils zsh > /dev/null
           docker pull -q "kicad/kicad:$KICAD_IMAGE_TAG" > /dev/null
-          circuit-blocks/.github/scripts/install-pcb.sh
+          AgentEDA-Blocks/.github/scripts/install-pcb.sh
       - name: Gate (tools/verify.py)
-        working-directory: circuit-blocks
+        working-directory: AgentEDA-Blocks
         run: python3 tools/verify.py --log-dir "$RUNNER_TEMP/verify-logs"
       - name: Plan (pcb publish --check)
-        working-directory: circuit-blocks
+        working-directory: AgentEDA-Blocks
         run: pcb publish --check > "$RUNNER_TEMP/plan.json"
       - name: Tag
-        working-directory: circuit-blocks
+        working-directory: AgentEDA-Blocks
         env:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |

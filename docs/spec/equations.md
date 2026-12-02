@@ -1,7 +1,7 @@
 # Equations: one source, reused, reviewed
 
 Status: implemented (`tools/equations.py`, `tools/eq_worked.py`, `tools/eq_review.py`); `new`, `lint`, `dossier` and `probe` need a library release with them. Replaces the earlier `calc-review.md` draft. Spans two repos: the library
-(`AgentEDA-Parts`, pinned here at `ZL_VERSION`) and this one. The "Parts side" section is to move into the library's
+(`AgentEDA-Parts`, pinned here at `PARTS_VERSION`) and this one. The "Parts side" section is to move into the library's
 `docs/spec/` first (its rule: spec, then data, then `lib/` with tests).
 
 An equation exists **once**, as a pure function with a record, in the lowest place that owns all its inputs. Every
@@ -21,7 +21,7 @@ design assumptions. The page states this.
 Promotion: the second block that needs a block equation moves it to a topic (one PR: function and record move; the id
 changes, so it needs re-review once). If an equation needs only one part's arguments, it belongs to the part.
 Id: `<Part>.<fn>` (part), `eq.<topic>.<fn>` (topic), `<Block>.<fn>` (block). Renaming changes the id and stales the stamp.
-A library change reaches a block only through a library release and `ZL_VERSION` bump (accepted cost of a single
+A library change reaches a block only through a library release and `PARTS_VERSION` bump (accepted cost of a single
 source).
 
 ## Function contract
@@ -100,7 +100,7 @@ Count line: `equations: k of n checked (m FIX_FIRST); library: k of n; inline: <
 | `probe <id> k=v ...` | evaluate an equation at the given arguments (`lib.equations.probe(eq, **kwargs)`) | next library release |
 
 `new`, `lint`, `dossier` and `probe` delegate to the library function named above when the pinned library has it; otherwise
-they print exactly `needs a library release with lib.equations.<name> (pinned: <ZL_VERSION>)` and exit 2. This repo does
+they print exactly `needs a library release with lib.equations.<name> (pinned: <PARTS_VERSION>)` and exit 2. This repo does
 not reimplement them. `pin_matches_ci(root)` is used by the pin guard when present. `tests/test_equations.py` records the called signatures and fails when a library bump changes one. NOT implemented anywhere yet: a `basis`
 source-class field on records (datasheet, design choice, derived input).
 

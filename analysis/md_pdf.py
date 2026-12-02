@@ -278,7 +278,7 @@ PASS_WORD = re.compile(r"\bPASS\b(?! \(UNVERIFIED INPUTS\))")
 
 def mark_unverified(text, unverified):
     """Every judged PASS becomes 'PASS (UNVERIFIED INPUTS)' when any library row the analysis read has no `verified`
-    stamp (zener-library docs/spec/lib-api.md; the rows come from lib.unverified_inputs())."""
+    stamp (AgentEDA-Parts docs/spec/lib-api.md; the rows come from lib.unverified_inputs())."""
     return PASS_WORD.sub("PASS (UNVERIFIED INPUTS)", text) if unverified else text
 
 

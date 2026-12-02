@@ -1,7 +1,7 @@
 name: verify
 # Every PR and push to main runs the blocks' own gates: tools/verify.py (environment, bench builds, every design
 # analysis regenerated and compared, binding, schematic sync), the bind mutation tests and tools/verify.py --schematic per bench (apply twice, netlist
-# diff, classified ERC). zener-library is checked out beside this repo at the release analysis/_zl.py pins.
+# diff, classified ERC). AgentEDA-Parts is checked out beside this repo at the release analysis/_zl.py pins.
 on:
   pull_request:
   push:
@@ -20,21 +20,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      KICAD_CLI: ${{ github.workspace }}/circuit-blocks/.github/scripts/kicad-cli
+      KICAD_CLI: ${{ github.workspace }}/AgentEDA-Blocks/.github/scripts/kicad-cli
       CHROME: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
         with:
-          path: circuit-blocks
+          path: AgentEDA-Blocks
           fetch-depth: 0  # sheet hash stamps compare against each sheet's last commit
       - name: Library release pinned by analysis/_zl.py
         id: zl
-        run: echo "ref=$(sed -n 's/^ZL_VERSION = "\(.*\)"/\1/p' circuit-blocks/analysis/_zl.py)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(sed -n 's/^PARTS_VERSION = "\(.*\)"/\1/p' AgentEDA-Blocks/analysis/_zl.py)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
-          repository: kb1lqc/zener-library
+          repository: kb1lqc/AgentEDA-Parts
           ref: ${{ steps.zl.outputs.ref }}
-          path: zener-library
+          path: AgentEDA-Parts
           fetch-depth: 0
           fetch-tags: true
       - uses: actions/setup-python@v5
@@ -46,21 +46,21 @@ jobs:
           sudo apt-get install -y --no-install-recommends poppler-utils zsh > /dev/null
           docker pull -q "kicad/kicad:$KICAD_IMAGE_TAG" > /dev/null
           "$KICAD_CLI" version
-          circuit-blocks/.github/scripts/install-pcb.sh
+          AgentEDA-Blocks/.github/scripts/install-pcb.sh
       - name: tools/verify.py
-        working-directory: circuit-blocks
+        working-directory: AgentEDA-Blocks
         run: |
           set -o pipefail
           python3 tools/verify.py --log-dir "$RUNNER_TEMP/verify-logs" | tee "$RUNNER_TEMP/verify.out"
       - name: bind (tools/bind.py checks, tests/test_bind.py mutation tests against a copy of the repo)
         if: always()
-        working-directory: circuit-blocks
+        working-directory: AgentEDA-Blocks
         run: |
           python3 tools/bind.py
           python3 -m unittest -v tests.test_bind
       - name: Human review packet (flags library rows without a human stamp; never fails)
         if: always()
-        working-directory: circuit-blocks
+        working-directory: AgentEDA-Blocks
         run: |
           python3 tools/review_packet.py --out-dir "$RUNNER_TEMP/human-review-packet" || {
             echo "::warning title=human review::tools/review_packet.py failed"
@@ -75,7 +75,7 @@ jobs:
           if-no-files-found: ignore
       - name: tools/verify.py --schematic (each bench)
         if: always()
-        working-directory: circuit-blocks
+        working-directory: AgentEDA-Blocks
         run: |
           set -o pipefail
           rc=0
@@ -86,7 +86,7 @@ jobs:
           exit $rc
       - name: Summary
         if: always()
-        working-directory: circuit-blocks
+        working-directory: AgentEDA-Blocks
         run: python3 .github/scripts/summary.py blocks "$RUNNER_TEMP/verify.out" $(ls "$RUNNER_TEMP"/*.out | grep -v '/verify.out$') >> "$GITHUB_STEP_SUMMARY"
       - name: Logs on failure
         if: failure()

@@ -164,7 +164,7 @@ class TestChain(unittest.TestCase):
 
 class TestLogDir(unittest.TestCase):
     def test_default_log_dir_is_fresh_per_run(self):
-        # two runs at once must not share a log directory (circuit-blocks #8)
+        # two runs at once must not share a log directory (AgentEDA-Blocks #8)
         import shutil
         a, b = v.Chain(".", None, None), v.Chain(".", None, None)
         self.addCleanup(shutil.rmtree, a.log_dir, True)

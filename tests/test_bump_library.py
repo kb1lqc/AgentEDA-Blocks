@@ -36,7 +36,7 @@ def make_repo(root, dep_lines):
     (repo / "analysis").mkdir()
     (repo / "benches").mkdir()
     (repo / "blocks" / "Foo" / "pcb.toml").write_text("[dependencies]\n" + dep_lines)
-    (repo / "analysis" / "_zl.py").write_text('ZL_VERSION = "v0.8.0"\n')
+    (repo / "analysis" / "_zl.py").write_text('PARTS_VERSION = "v0.8.0"\n')
     sh(repo, "git", "init", "-q")
     sh(repo, "git", "add", "-A")
     sh(repo, "git", "commit", "-qm", "a")
@@ -53,15 +53,15 @@ DEPS = ('"github.com/acme/renamed-lib/components/Murata/GCM188" = "0.6.0"\n'
 
 class Parse(unittest.TestCase):
     def test_without_minor(self):
-        self.assertEqual(bl.parse_dep_key("github.com/kb1lqc/zener-library/components/Murata/GCM188"),
-                         ("github.com/kb1lqc/zener-library", "Murata", "GCM188", None))
+        self.assertEqual(bl.parse_dep_key("github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM188"),
+                         ("github.com/kb1lqc/AgentEDA-Parts", "Murata", "GCM188", None))
 
     def test_with_minor_and_owner_repo_kept(self):
         self.assertEqual(bl.parse_dep_key("github.com/acme/new-name/components/Vishay/WSK2512-LOW@0.6"),
                          ("github.com/acme/new-name", "Vishay", "WSK2512-LOW", "0.6"))
 
     def test_non_component(self):
-        self.assertIsNone(bl.parse_dep_key("github.com/kb1lqc/circuit-blocks/blocks/Foo"))
+        self.assertIsNone(bl.parse_dep_key("github.com/kb1lqc/AgentEDA-Blocks/blocks/Foo"))
 
 
 class Tags(unittest.TestCase):
@@ -110,7 +110,7 @@ class Refusals(unittest.TestCase):
             errs = bl.library_errors(lib, "v0.9.0")
             self.assertEqual(len(errs), 1)
             self.assertIn("worktree add", errs[0])
-            self.assertIn("export ZENER_LIBRARY=", errs[0])
+            self.assertIn("export AGENTEDA_PARTS=", errs[0])
 
     def test_library_dirty_and_ok_and_missing_tag(self):
         with tempfile.TemporaryDirectory() as t:
@@ -139,7 +139,7 @@ class DryRun(unittest.TestCase):
             text = buf.getvalue()
             self.assertEqual(rc, 0)
             self.assertIn("(cd blocks/Foo && pcb add github.com/acme/renamed-lib/components/Murata/GCM188@0.10.0)", text)
-            self.assertIn("ZL_VERSION | v0.8.0 | v0.9.0", " ".join(text.split()))
+            self.assertIn("PARTS_VERSION | v0.8.0 | v0.9.0", " ".join(text.split()))
             self.assertIn("Murata/GCM188", text)
             self.assertEqual(bl.tree_errors(repo), [])
             self.assertEqual(bl.read_zl_version(repo), "v0.8.0")

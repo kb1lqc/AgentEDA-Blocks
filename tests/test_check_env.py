@@ -40,7 +40,7 @@ def write(p, text):
 
 
 class Env(unittest.TestCase):
-    """A passing repo + zener-library fixture, mutated per test."""
+    """A passing repo + AgentEDA-Parts fixture, mutated per test."""
 
     def setUp(self):
         self._t = tempfile.TemporaryDirectory()
@@ -60,10 +60,10 @@ class Env(unittest.TestCase):
         sh(zl, "git", "commit", "-qm", "b")
         sh(zl, "git", "tag", "v0.2.0")
         r = self.root
-        write(r / "analysis/_zl.py", 'ZL_VERSION = "v0.2.0"\n')
+        write(r / "analysis/_zl.py", 'PARTS_VERSION = "v0.2.0"\n')
         write(r / "pcb.toml", '[workspace]\npcb-version = "0.4"\n[dependencies]\n'
-              '"github.com/kb1lqc/zener-library/components/Mfr/R0603" = "0.1.0"\n'
-              '[dependencies.indirect]\n"github.com/kb1lqc/zener-library/components/Mfr/IC@0.1" = "0.1.0"\n')
+              '"github.com/kb1lqc/AgentEDA-Parts/components/Mfr/R0603" = "0.1.0"\n'
+              '[dependencies.indirect]\n"github.com/kb1lqc/AgentEDA-Parts/components/Mfr/IC@0.1" = "0.1.0"\n')
         write(r / "benches/B/bench.zen", 'V3V3 = Power("V3V3", voltage="3.3V")\n')
         write(r / "benches/B/eda/B.kicad_sch", SCH)
         write(r / "tools/s.sh", 'pcb apply schematic --no-open x.zen\n# pcb apply in a comment\necho "pcb apply text"\n')
@@ -121,8 +121,25 @@ class Env(unittest.TestCase):
         self.assertIn("ENV-ZL-CHECKOUT", self.rules())
 
     def test_zl_wrong_tag_fails(self):
-        write(self.root / "analysis/_zl.py", 'ZL_VERSION = "v0.1.0"\n')
+        write(self.root / "analysis/_zl.py", 'PARTS_VERSION = "v0.1.0"\n')
         self.assertIn("ENV-ZL-CHECKOUT", self.rules())
+
+    def test_old_repo_name_fails(self):
+        for old in ("zener-library", "agenteda-parts", "AGENTEDA-PARTS"):
+            with self.subTest(old=old):
+                write(self.root / "blocks/B/B.zen", f'R = Module("github.com/kb1lqc/{old}/components/Mfr/R0603/R0603.zen")\n')
+                fs = [f for f in self.run_env() if f.rule == "ENV-OLD-NAME"]
+                self.assertEqual([(f.file, f.location) for f in fs], [("blocks/B/B.zen", old)])
+
+    def test_old_repo_name_in_manifest_fails(self):
+        write(self.root / "blocks/B/pcb.toml", '[dependencies]\n"github.com/kb1lqc/circuit-blocks/blocks/X" = "0.2.0"\n')
+        self.assertIn("ENV-OLD-NAME", self.rules())
+
+    def test_canonical_names_and_other_repos_pass(self):
+        write(self.root / "blocks/B/B.zen", 'R = Module("github.com/kb1lqc/AgentEDA-Parts/components/Mfr/R0603/R0603.zen")\n'
+              'load("github.com/kb1lqc/AgentEDA-Blocks/blocks/B/reference.zen", "REFERENCE")\n'
+              '# github.com/kb1lqc/other-repo is not checked\n')
+        self.assertEqual(self.run_env(), [])
 
     def test_dep_tag_missing_fails(self):
         write(self.root / "pcb.toml", (self.root / "pcb.toml").read_text().replace('R0603" = "0.1.0"', 'R0603" = "0.9.0"'))
@@ -137,7 +154,7 @@ class Env(unittest.TestCase):
         sh(self.zl, "git", "add", "-A")
         sh(self.zl, "git", "commit", "-qm", "c")
         sh(self.zl, "git", "tag", "components/Mfr/IC/v0.2.0")
-        sh(self.zl, "git", "tag", "-f", "v0.2.0", "HEAD~1")  # keep ZL_VERSION on the older commit
+        sh(self.zl, "git", "tag", "-f", "v0.2.0", "HEAD~1")  # keep PARTS_VERSION on the older commit
         sh(self.zl, "git", "tag", "v0.3.0")
         write(self.root / "pcb.toml", (self.root / "pcb.toml").read_text().replace("IC@0.1\" = \"0.1.0", "IC@0.2\" = \"0.2.0"))
         sh(self.zl, "git", "checkout", "-q", "v0.2.0")
@@ -190,7 +207,7 @@ class Env(unittest.TestCase):
         sh(self.zl, "git", "tag", "components/Mfr/R0402/v0.1.0")
         sh(self.zl, "git", "tag", "-f", "v0.2.0")
         write(self.root / "pcb.toml", (self.root / "pcb.toml").read_text().replace(
-            '[dependencies.indirect]', '"github.com/kb1lqc/zener-library/components/Mfr/R0402" = "0.1.0"\n[dependencies.indirect]'))
+            '[dependencies.indirect]', '"github.com/kb1lqc/AgentEDA-Parts/components/Mfr/R0402" = "0.1.0"\n[dependencies.indirect]'))
         fs = [f for f in self.run_env() if f.rule == "PASSIVE-SIZE"]
         self.assertEqual(len(fs), 1)
 
@@ -201,7 +218,7 @@ class Env(unittest.TestCase):
         sh(self.zl, "git", "tag", "components/Mfr/C/v0.1.0")
         sh(self.zl, "git", "tag", "-f", "v0.2.0")
         write(self.root / "pcb.toml", (self.root / "pcb.toml").read_text().replace(
-            '[dependencies.indirect]', '"github.com/kb1lqc/zener-library/components/Mfr/C" = "0.1.0"\n[dependencies.indirect]'))
+            '[dependencies.indirect]', '"github.com/kb1lqc/AgentEDA-Parts/components/Mfr/C" = "0.1.0"\n[dependencies.indirect]'))
         self.assertEqual(self.run_env(), [])
 
 

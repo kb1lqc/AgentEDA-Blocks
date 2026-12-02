@@ -46,8 +46,8 @@ def find_repo_root():
 REPO = find_repo_root()
 sys.path.insert(0, str(REPO))  # first, so `analysis` is the repo package and not this script's own folder
 
-from analysis import _zl  # noqa: F401  (side effect: puts zener-library on sys.path; keeps its version warning)
-from analysis._zl import ZL, ZL_VERSION, zl_git, zl_released
+from analysis import _zl  # noqa: F401  (side effect: puts AgentEDA-Parts on sys.path; keeps its version warning)
+from analysis._zl import ZL, PARTS_VERSION, zl_git, zl_released
 from lib import Param, inputs_section, load as load_part, series, unverified_inputs, wca
 from analysis.md_pdf import write_report
 from analysis._export import write_library_inputs
@@ -100,10 +100,10 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
 
     if zl_released():
-        LIB_TEXT = f"zener-library {ZL_VERSION} (`analysis/_zl.py`)"
+        LIB_TEXT = f"AgentEDA-Parts {PARTS_VERSION} (`analysis/_zl.py`)"
     else:
         LIB_TEXT = (f"{git('branch', '--show-current') or 'detached'} @ {git('rev-parse', '--short', 'HEAD')}, "
-                    f"to be re-pinned to the release tag (`analysis/_zl.py` ZL_VERSION {ZL_VERSION}; checkout `{ZL.name}`)")
+                    f"to be re-pinned to the release tag (`analysis/_zl.py` PARTS_VERSION {PARTS_VERSION}; checkout `{ZL.name}`)")
 
     # Two sources, never overlapping (docs/spec/blocks.md "Binding"): design values (topology.toml [design]: shunt,
     # RISCP, CTMR, RTMR, the gate parts, the divider, pull-ups, capacitor parts, bus and V3V3 ranges, ambient, derate) are
@@ -147,7 +147,7 @@ def analyze(params_path=None, out=None, instance="TPS"):
 
     # %% [markdown]
     # ## Library
-    # Parts are loaded through the zener-library `lib`. Every number below is a library row; `cite` is its printed cite.
+    # Parts are loaded through the AgentEDA-Parts `lib`. Every number below is a library row; `cite` is its printed cite.
 
     # %%
     tps = load_part("TexasInstruments/TPS48000QDGXQ1")
@@ -1390,16 +1390,16 @@ def analyze(params_path=None, out=None, instance="TPS"):
     md1 += ["", f"Divider of the bench instance (configs): r_top {fmt_ohm(R_DIV[0])}, r_mid {fmt_ohm(R_DIV[1])}, r_bot {fmt_ohm(R_DIV[2])}.", ""]
     FINAL = HEADER + md1 + md_all + _bind.preconditions_md(B, "13", mdtable)
     DOCS.mkdir(parents=True, exist_ok=True)
-    FINAL += inputs_section()  # library rows read and their `verified` stamps (zener-library lib-api.md)
+    FINAL += inputs_section()  # library rows read and their `verified` stamps (AgentEDA-Parts lib-api.md)
     write_report(MD_PATH, "\n".join(FINAL) + "\n", unverified=unverified_inputs())  # .md unless only the results date changed, then the PDF (md hash stamp)
 
     # Zener dep versions read from the block's pcb.toml (tool-managed), not typed here: a bump cannot leave them stale.
     _deps = tomllib.loads((REPO / "blocks" / "TPS48000HighSideSwitch" / "pcb.toml").read_text())["dependencies"]
     _dep_v = {k.rsplit("/", 1)[1]: v for k, v in _deps.items()}
     LIB_PINS = (f"Released: Zener deps ISC035N10NM5LF2 v{_dep_v['ISC035N10NM5LF2']} and TPS48000QDGXQ1 "
-                f"v{_dep_v['TPS48000QDGXQ1']}; Python library zener-library "
-                f"{ZL_VERSION} "
-                "(ZL_VERSION in analysis/_zl.py). The pin-pair v_<key> configs and FET curve rows are in these releases "
+                f"v{_dep_v['TPS48000QDGXQ1']}; Python library AgentEDA-Parts "
+                f"{PARTS_VERSION} "
+                "(PARTS_VERSION in analysis/_zl.py). The pin-pair v_<key> configs and FET curve rows are in these releases "
                 "(before the release: dev commit f563e7e and feat/isc035-soa @ 0426982).")
     VSENSE_MAX = _eq.case("TPS48000HighSideSwitch.vsense_max_v", args=dict(v_v=I_NT * r_hi(TE_NT)), result=tps_eq.vsense_max_v(I_NT * r_hi(TE_NT)),
                           key="vsense_max")  # V, rounded UP to 0.1 mV

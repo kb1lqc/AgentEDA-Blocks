@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The whole after-change chain for circuit-blocks as one command. Exit 0 = PASS, 1 = any FAIL.
+"""The whole after-change chain for AgentEDA-Blocks as one command. Exit 0 = PASS, 1 = any FAIL.
 
 Usage (repo root):
   python3 tools/verify.py [BENCH ...] [--log-dir D] [--root R]
@@ -15,10 +15,10 @@ Default chain, each step judged by exit code:
   -> `zsh tools/schematic/check_sync.sh <benches>`.
 --schematic BENCH: the deferred schematic gates, all on TEMP COPIES (rsync, never the repo):
   `pcb apply schematic --no-open` twice (the second must print "schematic unchanged"); kicad-cli netlist of the
-  committed sheets vs of the applied copy with zener-library tools/schematic/netcmp.py (identical, and not zero nets);
+  committed sheets vs of the applied copy with AgentEDA-Parts tools/schematic/netcmp.py (identical, and not zero nets);
   ERC on the root sheet with kicad-cli: wire_dangling, unconnected_wire_endpoint, pin_not_connected and
   hier_label_mismatch are fatal (docs/spec/pcb-toolchain.md "ERC"), every other class is counted; overlap.py on every
-  sheet. kicad-cli: $KICAD_CLI or the macOS default. zener-library: --zl, $ZENER_LIBRARY or ../zener-library.
+  sheet. kicad-cli: $KICAD_CLI or the macOS default. AgentEDA-Parts: --zl, $AGENTEDA_PARTS or ../AgentEDA-Parts.
 Output: one PASS line with counts, or the first 5 failures as `file:line message` (`step: line` when no location).
 Full logs, one file per step incl. `pcb --version`: --log-dir (default: a new $TMPDIR/cb-logs-* per run); the path is printed last.
 __pycache__ directories are removed afterwards.
@@ -92,13 +92,13 @@ def bench_zens(root, names):
 
 
 def zl_dir(root, zl=None):
-    return Path(zl or os.environ.get("ZENER_LIBRARY") or Path(root).parent / "zener-library").resolve()
+    return Path(zl or os.environ.get("AGENTEDA_PARTS") or Path(root).parent / "AgentEDA-Parts").resolve()
 
 
 class Chain:
     def __init__(self, root, log_dir, runner):
         self.root, self.runner = Path(root), runner
-        # a fresh directory per run, so two runs at once never share logs (circuit-blocks #8)
+        # a fresh directory per run, so two runs at once never share logs (AgentEDA-Blocks #8)
         self.log_dir = Path(log_dir) if log_dir else Path(tempfile.mkdtemp(prefix="cb-logs-"))
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.fails, self.counts, self.notes, self.n = [], {}, [], 0
