@@ -48,21 +48,25 @@ def library(log):
 
 
 def verdicts(text):
-    """(PASS, FAIL, PASS (UNVERIFIED INPUTS)) verdict rows in the report's 'Summary of key results' section."""
+    """(PASS, FAIL) verdict rows in the report's 'Summary of key results' section."""
     m = re.search(r"^## (?:\d+\. )?Summary of key results\n(.*?)(?=^## )", text, re.M | re.S)
-    passes = fails = unv = 0
+    passes = fails = 0
     for row in (m[1] if m else "").splitlines():
         if not row.startswith("|"):
             continue
         cells = [c.strip() for c in row.strip("|").split("|")]
         v = next((c for c in reversed(cells) if re.match(r"(ESTIMATE, )?(PASS|FAIL)\b", c)), "")
-        if "UNVERIFIED INPUTS" in v:
-            unv += 1
-        elif re.match(r"(ESTIMATE, )?PASS", v):
+        if re.match(r"(ESTIMATE, )?PASS", v):
             passes += 1
         elif v:
             fails += 1
-    return passes, fails, unv
+    return passes, fails
+
+
+def label(text):
+    """The report's label line ("- Label: **...**", analysis/_label.py), or "?"."""
+    m = re.search(r"^- Label: \*\*(.*?)\*\*", text, re.M)
+    return m[1] if m else "?"
 
 
 def blocks(log, schem):
@@ -74,15 +78,16 @@ def blocks(log, schem):
         sl, _ = first_line(s)
         ok = ok and sl.startswith("PASS")
         out.append(f"| Schematic `{Path(s).stem}` | {sl[:160]} |")
-    out += ["", "| Block | Judged PASS | FAIL (reported) | Input verification |", "|---|---|---|---|"]
+    out += ["", "| Block | Label | Judged PASS | FAIL (reported) | Input verification |", "|---|---|---|---|---|"]
     for md in sorted(Path("benches").glob("*/docs/design-analysis.md")):
         text = md.read_text()
-        passes, fails, unv = verdicts(text)
+        passes, fails = verdicts(text)
         m = re.search(r"^(\d+) library rows read; (.*?)[.:]", text, re.M)
         inputs = (f"{m[1]} rows, all verified ✅" if m and "every one" in m[2] else f"{m[1]} rows, {m[2]} ⚠️") if m else "?"
-        out.append(f"| {md.parent.parent.name} | {passes + unv}{f' ({unv} unverified)' if unv else ''} | {fails} | {inputs} |")
+        out.append(f"| {md.parent.parent.name} | {label(text)} | {passes} | {fails} | {inputs} |")
     out += ["", "Counts are the verdict rows of each report's \"Summary of key results\"; a reported FAIL is a disclosed"
-            " result (for example an uncalibrated case or an accepted risk), not a broken build."]
+            " result (for example an uncalibrated case or an accepted risk), not a broken build. The label (DRAFT, CHECKED,"
+            " REVIEWED; footprint state) is computed by lib.label (AgentEDA-Parts docs/spec/labels.md)."]
     return out + ([] if ok else failure_block(lines)), ok
 
 

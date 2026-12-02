@@ -48,8 +48,9 @@ sys.path.insert(0, str(REPO))  # first, so `analysis` is the repo package and no
 
 from analysis import _zl  # noqa: F401  (side effect: puts AgentEDA-Parts on sys.path; keeps its version warning)
 from analysis._zl import ZL, PARTS_VERSION, zl_git, zl_released
-from lib import Param, inputs_section, load as load_part, series, unverified_inputs, wca
+from lib import Param, inputs_section, load as load_part, series, wca
 from analysis.md_pdf import write_report
+from analysis import _label
 from analysis._export import write_library_inputs
 from analysis import _bind
 
@@ -1391,7 +1392,8 @@ def analyze(params_path=None, out=None, instance="TPS"):
     FINAL = HEADER + md1 + md_all + _bind.preconditions_md(B, "13", mdtable)
     DOCS.mkdir(parents=True, exist_ok=True)
     FINAL += inputs_section()  # library rows read and their `verified` stamps (AgentEDA-Parts lib-api.md)
-    write_report(MD_PATH, "\n".join(FINAL) + "\n", unverified=unverified_inputs())  # .md unless only the results date changed, then the PDF (md hash stamp)
+    FINAL = _label.apply(FINAL)  # maturity label (AgentEDA-Parts docs/spec/labels.md): bullet + "Label" section
+    write_report(MD_PATH, "\n".join(FINAL) + "\n")  # .md unless only the results date changed, then the PDF (md hash stamp)
 
     # Zener dep versions read from the block's pcb.toml (tool-managed), not typed here: a bump cannot leave them stale.
     _deps = tomllib.loads((REPO / "blocks" / "TPS48000HighSideSwitch" / "pcb.toml").read_text())["dependencies"]
@@ -1451,6 +1453,7 @@ def analyze(params_path=None, out=None, instance="TPS"):
          "text": TEXT}, indent=2) + "\n")
     write_library_inputs(FIG_DIR)  # rows read, for the library's tools/review.py --block
     _eq.write_cases(FIG_DIR / "equation-cases.json")
+    _label.finalize(MD_PATH)  # the label over every row read and case recorded in this run
 
     # Design outputs (topology.toml [outputs]): the divider the analysis selects and the pin-pair voltages the library
     # wrappers check, written back into reference.zen by `tools/bind.py --apply`; tools/bind.py fails when they differ.

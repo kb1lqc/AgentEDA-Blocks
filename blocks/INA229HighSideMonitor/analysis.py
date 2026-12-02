@@ -54,8 +54,9 @@ sys.path.insert(0, str(REPO))  # first, so `analysis` is the repo package and no
 
 from analysis import _zl  # noqa: F401  (side effect: puts AgentEDA-Parts on sys.path)
 from analysis._zl import PARTS_VERSION
-from lib import Param, inputs_section, load, unverified_inputs, wca
+from lib import Param, inputs_section, load, wca
 from analysis.md_pdf import write_report
+from analysis import _label
 from analysis._export import write_library_inputs
 from analysis import _bind
 from analysis import _eq
@@ -1838,7 +1839,8 @@ PRE_MD = _bind.preconditions_md(B, "14", mdtable)
 FINAL = HEADER + DESIGN_MD + md_summary + md + PRE_MD
 DOCS.mkdir(parents=True, exist_ok=True)
 FINAL += inputs_section()  # library rows read and their `verified` stamps (AgentEDA-Parts lib-api.md)
-write_report(MD_PATH, "\n".join(FINAL) + "\n", unverified=unverified_inputs())  # .md unless only the results date changed, then the PDF (md hash stamp)
+FINAL = _label.apply(FINAL)  # maturity label (AgentEDA-Parts docs/spec/labels.md): bullet + "Label" section
+write_report(MD_PATH, "\n".join(FINAL) + "\n")  # .md unless only the results date changed, then the PDF (md hash stamp)
 
 # %% [markdown]
 # ## values.json and console summary
@@ -1959,4 +1961,5 @@ print(f"Power error at {I_MAX:g} A: {VBUS_LO:g} V {pct(PW_5[VBUS_LO][0])} to +{p
 print(f"INA229 Tj at TA {TA.max:g}: V3V3 only {TJ_V3:.4g} degC, all power {TJ_ALL:.4g} degC (ESTIMATE, typ rtheta_ja)")
 print(f"Quiescent V3V3 worst {mw(TOT_V3_WORST)} mW; typ 25 degC {mw(TOT_V3_ACTIVE_TYP)} mW")
 _eq.write_cases(FIG_DIR / "equation-cases.json")
+_label.finalize(MD_PATH)  # the label over every row read and case recorded in this run
 print(f"Wrote {MD_PATH}, {FIG_DIR / 'values.json'} and charts in {FIG_DIR}")

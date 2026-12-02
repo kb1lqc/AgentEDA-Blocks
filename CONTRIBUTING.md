@@ -104,9 +104,10 @@ CI runs `tools/verify.py` and the schematic gates for each bench. It also runs a
 - The packet lists every library row that the analysis reads, and that has no current human check.
 - The packet is a warning only. It never fails CI.
 - The packet is uploaded as the CI artifact `human-review-packet`. There is one HTML page per block, plus a summary.
-- A report line that says **`PASS (UNVERIFIED INPUTS)`** means: the analysis passed, but it used library rows that no
-  person has checked yet. Treat the result as provisional until those rows are verified. Here "no person has checked"
-  means: rows never checked, or rows whose check no longer matches the row or the datasheet PDF.
+- A report's **label** (the `- Label:` line and the "Label" section) says how far its inputs are checked: DRAFT (a draft
+  part: footprint not verified, quick import, library check errors; or a text-derived row), CHECKED (unstamped rows or
+  formulas remain), REVIEWED (every row and formula used carries a current human stamp). Treat a result below REVIEWED as
+  provisional. "No current human stamp" means: never checked, or a check that no longer matches the row or the PDF.
 
 How to get rows verified: the rows are checked in the library repo. Read the library guide, section "Verify
 parameters (the human check)":

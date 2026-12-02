@@ -5,7 +5,7 @@ Reads the hook JSON on stdin (tool_input.file_path). Silent and exit 0 when all 
 failing lines to stderr and exits 2 (Claude Code shows stderr of exit 2 to the model).
   *.zen inside this repo            -> `pcb fmt <file>` (the only file this hook ever modifies)
   anything else, a path outside the repo, a missing file -> nothing (exit 0)
-A command that cannot start is a failure (exit 2), never a silent pass. Wiring: .claude/settings.json.
+A command that cannot start is a failure (exit 2), never a silent pass. Wiring: the AgentEDA plugin's PostToolUse hook (kb1lqc/AgentEDA, plugin/hooks).
 Usage: python3 tools/hook_post_edit.py [--root R] < hook.json
 """
 import argparse

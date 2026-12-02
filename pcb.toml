@@ -4,8 +4,8 @@ pcb-version = "0.4"
 vendor = ["code.diode.computer/**"]
 
 [dependencies]
-"github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor" = "0.2.0"
-"github.com/kb1lqc/AgentEDA-Blocks/blocks/TPS48000HighSideSwitch" = "0.2.0"
+"github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor" = "0.3.0"
+"github.com/kb1lqc/AgentEDA-Blocks/blocks/TPS48000HighSideSwitch" = "0.3.0"
 
 [dependencies.indirect]
 "github.com/kb1lqc/AgentEDA-Parts/components/Infineon/ISC035N10NM5LF2@0.7" = "0.7.0"
