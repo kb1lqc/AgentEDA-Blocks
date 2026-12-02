@@ -1,16 +1,18 @@
 {
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/hook_post_edit.py\"",
-            "timeout": 30
-          }
-        ]
+  "extraKnownMarketplaces": {
+    "agenteda": {
+      "source": {
+        "source": "github",
+        "repo": "kb1lqc/AgentEDA"
       }
-    ]
+    }
+  },
+  "enabledPlugins": {
+    "agenteda@agenteda": true
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "sh -c 's=; for p in \"$HOME\"/.claude/plugins/cache/*/agenteda/*/scripts/statusline.py \"$HOME\"/.claude/plugins/marketplaces/agenteda/plugin/scripts/statusline.py; do [ -f \"$p\" ] && s=\"$p\"; done; if [ -n \"$s\" ]; then exec python3 \"$s\"; else echo \"agenteda: plugin not installed (/plugin install agenteda@agenteda)\"; fi'",
+    "padding": 0
   }
 }
