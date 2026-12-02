@@ -1,0 +1,85 @@
+"""
+SwitchString: one switched output string of FourStringSwitchMonitor. BUS_IN -> TPS48000HighSideSwitch (switch, fault
+protection) -> BUS_OUT -> INA229HighSideMonitor (monitor) -> the string's output net BUS_OUT of this module.
+
+Each block takes its configs from its own reference.zen REFERENCE (6 A design current, designer-confirmed 2026-11-15
+block rating 12 V to 40 V). This module passes the board's ambient and derate through to both blocks.
+"""
+
+load("@stdlib/units.zen", "Temperature")
+load("@stdlib/interfaces.zen", "Spi")
+load(
+    "github.com/kb1lqc/AgentEDA-Blocks/blocks/TPS48000HighSideSwitch/reference.zen",
+    TPS_REFERENCE="REFERENCE",
+)
+load(
+    "github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor/reference.zen",
+    INA_REFERENCE="REFERENCE",
+)
+
+TPS48000HighSideSwitch = Module(
+    "github.com/kb1lqc/AgentEDA-Blocks/blocks/TPS48000HighSideSwitch/TPS48000HighSideSwitch.zen"
+)
+INA229HighSideMonitor = Module(
+    "github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229HighSideMonitor/INA229HighSideMonitor.zen"
+)
+
+_ROOT = len(builtin.current_module_path()) == 0
+if not _ROOT:  # standalone there is no parent sheet, and pcb would look for a KiCad project here
+    Project(name="SwitchString", path="SwitchString", layout=False)
+
+# Port templates: a board connects every port, and the template gives the standalone pre-flight build the port
+# voltages the board declares (the blocks' own nets are declared the same way).
+BUS_IN = io(Net(voltage="12V to 40V"))
+BUS_OUT = io(Net(voltage="12V to 40V"))
+V3V3 = io(Power(voltage="3.3V 3%"))
+GND = io(Ground)
+EN = io(Net(voltage="0V to 3.399V"))
+FAULT_N = io(Net(voltage="0V to 3.399V"))
+PGOOD_N = io(Net(voltage="0V to 3.399V"))
+ALERT_N = io(Net(voltage="0V to 3.399V"))
+SPI = io(
+    Spi(
+        CS=Net("SPI_CS", voltage="0V to 3.399V"),
+        MOSI=Net("SPI_MOSI", voltage="0V to 3.399V"),
+        CLK=Net("SPI_CLK", voltage="0V to 3.399V"),
+        MISO=Net("SPI_MISO", voltage="0V to 3.399V"),
+    )
+)
+
+ambient = config(
+    Temperature,
+    default="278.15K to 313.15K",
+    help="Board ambient temperature range (passed to both blocks)",
+)
+derate = config(float, default=1.0, help="Project derating factor in (0, 1]; shrinks abs-max limits only")
+
+# Internal bus between the switch block's BUS_OUT and the monitor's BUS_IN (same node).
+BUS_MID = Net(voltage="12V to 40V")
+
+TPS = TPS48000HighSideSwitch(
+    name="TPS",
+    BUS_IN=BUS_IN,
+    BUS_OUT=BUS_MID,
+    EN=EN,
+    FAULT_N=FAULT_N,
+    PGOOD_N=PGOOD_N,
+    V3V3=V3V3,
+    GND=GND,
+    ambient=ambient,
+    derate=derate,
+    **TPS_REFERENCE,
+)
+
+INA = INA229HighSideMonitor(
+    name="INA",
+    BUS_IN=BUS_MID,
+    BUS_OUT=BUS_OUT,
+    V3V3=V3V3,
+    GND=GND,
+    SPI=SPI,
+    ALERT_N=ALERT_N,
+    ambient=ambient,
+    derate=derate,
+    **INA_REFERENCE,
+)
