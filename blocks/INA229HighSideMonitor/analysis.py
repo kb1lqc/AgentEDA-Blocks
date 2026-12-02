@@ -1961,4 +1961,5 @@ print(f"Power error at {I_MAX:g} A: {VBUS_LO:g} V {pct(PW_5[VBUS_LO][0])} to +{p
 print(f"INA229 Tj at TA {TA.max:g}: V3V3 only {TJ_V3:.4g} degC, all power {TJ_ALL:.4g} degC (ESTIMATE, typ rtheta_ja)")
 print(f"Quiescent V3V3 worst {mw(TOT_V3_WORST)} mW; typ 25 degC {mw(TOT_V3_ACTIVE_TYP)} mW")
 _eq.write_cases(FIG_DIR / "equation-cases.json")
+_label.finalize(MD_PATH)  # the label over every row read and case recorded in this run
 print(f"Wrote {MD_PATH}, {FIG_DIR / 'values.json'} and charts in {FIG_DIR}")

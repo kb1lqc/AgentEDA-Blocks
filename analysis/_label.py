@@ -4,6 +4,8 @@ Usage in blocks/<Block>/analysis.py, after every part.param() read and every _eq
 
     from analysis import _label
     FINAL = _label.apply(FINAL)   # "- Label: **...**" after the results-date bullet, and the "Label" section at the end
+    ...                           # the rest of the run (values.json, cases, library inputs)
+    _label.finalize(MD_PATH)      # last: recompute over every row read and case recorded, rewrite the label if it moved
 
 The label is lib.label.composite over the library rows the analysis read (lib.read_rows()), with the equation records
 it called (_eq.cases()) that lack a current human stamp counted as unstamped formulas. A composite is never higher than
@@ -77,3 +79,20 @@ def apply(lines, extra_draft=()):
     lab = compute(extra_draft)
     at = next((i + 1 for i, x in enumerate(lines) if x.startswith("- Results date:")), 0)
     return lines[:at] + header_line(lab) + lines[at:] + section(lab)
+
+
+def finalize(md_path, extra_draft=()):
+    """Recompute the label over everything the run read (rows read and cases recorded after the report was written
+    count too) and rewrite the report's label bullet and section when they differ; write_report renders the PDF.
+    Returns the label line."""
+    from analysis.md_pdf import write_report
+    md = Path(md_path)
+    text = md.read_text(encoding="utf-8")
+    lab = compute(extra_draft)
+    lines = text[:-1].split("\n") if text.endswith("\n") else text.split("\n")  # as write_report got them
+    at = lines.index("## Label") if "## Label" in lines else len(lines)
+    body = [header_line(lab)[0] if x.startswith("- Label: ") else x for x in lines[:at]]
+    new = "\n".join(body + section(lab)) + "\n"
+    if new != text:
+        write_report(md, new)
+    return lab["line"]

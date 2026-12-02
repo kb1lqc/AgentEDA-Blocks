@@ -1453,6 +1453,7 @@ def analyze(params_path=None, out=None, instance="TPS"):
          "text": TEXT}, indent=2) + "\n")
     write_library_inputs(FIG_DIR)  # rows read, for the library's tools/review.py --block
     _eq.write_cases(FIG_DIR / "equation-cases.json")
+    _label.finalize(MD_PATH)  # the label over every row read and case recorded in this run
 
     # Design outputs (topology.toml [outputs]): the divider the analysis selects and the pin-pair voltages the library
     # wrappers check, written back into reference.zen by `tools/bind.py --apply`; tools/bind.py fails when they differ.
