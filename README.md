@@ -129,8 +129,18 @@ git clone https://github.com/kb1lqc/AgentEDA-Blocks.git
 git clone --branch "$(sed -n 's/^PARTS_VERSION = "\(.*\)"/\1/p' AgentEDA-Blocks/analysis/_zl.py)" \
   https://github.com/kb1lqc/AgentEDA-Parts.git AgentEDA-Parts
 git -C AgentEDA-Blocks config core.hooksPath tools/git      # checks run automatically on commit
-python3.12 -m venv .venv && .venv/bin/pip install matplotlib
 ```
+
+Python 3.12 comes from [`uv`](https://docs.astral.sh/uv/), which downloads it if your machine lacks it (no system
+Python change). Install `uv` once (`brew install uv`, or `curl -LsSf https://astral.sh/uv/install.sh | sh`), then:
+
+```sh
+uv venv --python 3.12 .venv && uv pip install --python .venv matplotlib
+source .venv/bin/activate
+python3 --version        # must say 3.12
+```
+
+No `uv`? `python3.12 -m venv .venv && .venv/bin/pip install matplotlib` works if 3.12 is already installed.
 
 With Claude Code, add the plugin once (see [AgentEDA](https://github.com/kb1lqc/AgentEDA#get-started)); this repo's
 `.claude/settings.json` already declares it.
