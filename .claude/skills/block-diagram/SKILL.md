@@ -1,0 +1,23 @@
+---
+name: block-diagram
+description: Write a Mermaid block diagram of a board or block (docs/notes/<Name>-block-diagram.md). Use when asked for a block diagram, overview figure or "what does this board do" picture of a design in this repo.
+---
+Style target: the AMSAT Fox-1 MPPT figures. High level, but enough detail to be useful. Read the `.zen` files and the block `spec.md` and `reference.zen` first; every value on a diagram comes from them.
+
+## Structure: levels, each readable alone
+1. **Board (level 1).** Repeated channels as one box each (Switch + Monitor), the input, the outputs, the host. Per-channel control lines collapse into one junction and one host box. No pin lists, no part numbers.
+2. **One channel (level 2).** Functional blocks in signal-flow order, like Fox-1 Figure 7: the power path as a thick line, the feedback or protection loop as thin labeled lines, the host signals at the edge.
+3. **Optional level 3.** One function in isolation (like the RTD driver figure) only when the user asks.
+
+Open the file with one paragraph on what the design does (its point), not what it contains.
+
+## Rules
+- Five to seven boxes per diagram. If it is busier, push detail down a level or drop it.
+- Colour means one thing: grey external (connectors, input, outputs), light blue function block, light orange the protective switch, light green host and logic. Power path thick black (`linkStyle`, check the edge indices: edges count in textual order, subgraph edges included), logic dotted.
+- Label lines with signal names the host or reader knows (EN, FAULT_N, SPI), not net lists. V3V3 and GND go to every block and are not drawn.
+- Values only from the `.zen`, `spec.md` or `reference.zen` (config values, not analysis results). No arithmetic. A value you cannot cite is left off.
+- Say below the diagram how to read it (power path, protection loop, who talks to the host) in a few bullets, then the open items from the `.zen` docstring.
+- Signal directions inferred from pin names are not facts: confirm them against the block port tables or leave the arrows undirected.
+- No Mermaid renderer is installed by default; say the diagram was not rendered unless you rendered it.
+
+Reference: `docs/notes/FourStringSwitchMonitor-block-diagram.md`.
