@@ -2,7 +2,8 @@
 """Render a channel block diagram (Fox-1 MPPT figure style) to SVG from a TOML spec.
 
 Usage: python3 tools/diagram/diagram.py <spec.toml> [out.svg]
-Spec format: see boards/FourStringSwitchMonitor/block-diagram.toml. Standard library only (Python 3.11+).
+Spec types (top-level `type`): "channels" (default, stacked identical rows; boards/FourStringSwitchMonitor/block-diagram.toml)
+and "free" (nodes at x,y with wires; boards/FourStringSwitchMonitor/string-detail.toml). Standard library only (Python 3.11+).
 Text and values come from the spec; this script only places them. Output is deterministic.
 """
 import sys
@@ -110,6 +111,78 @@ def render(spec):
     return "\n".join(s)
 
 
+def _anchor(n, side):
+    x, y, w, h = n["x"], n["y"], n["w"], n["h"]
+    return {"l": (x, y + h / 2), "r": (x + w, y + h / 2), "t": (x + w / 2, y), "b": (x + w / 2, y + h)}[side]
+
+
+def _route(wire, nodes):
+    """Return the polyline points and the label position/anchor for a wire."""
+    a, b = nodes[wire["from"]], nodes[wire["to"]]
+    if "x" in wire:  # vertical at fixed x, between the facing sides
+        x = wire["x"]
+        if a["y"] < b["y"]:
+            pts = [(x, a["y"] + a["h"]), (x, b["y"])]
+        else:
+            pts = [(x, a["y"]), (x, b["y"] + b["h"])]
+        lab = (x + 8, (pts[0][1] + pts[1][1]) / 2 + 4, "start")
+    elif wire.get("elbow"):  # down or up from a, then horizontally into the facing side of b
+        ax = a["x"] + a["w"] / 2
+        ay = a["y"] + a["h"] if a["y"] < b["y"] else a["y"]
+        by = b["y"] + b["h"] / 2
+        bx = b["x"] + b["w"] if ax > b["x"] + b["w"] else b["x"]
+        pts = [(ax, ay), (ax, by), (bx, by)]
+        lab = ((ax + bx) / 2, by - 8, "middle")
+    else:  # horizontal between facing sides, rows aligned
+        if a["x"] < b["x"]:
+            pts = [_anchor(a, "r"), _anchor(b, "l")]
+        else:
+            pts = [_anchor(a, "l"), _anchor(b, "r")]
+        lab = ((pts[0][0] + pts[1][0]) / 2, pts[0][1] - 9, "middle")
+    return pts, lab
+
+
+def render_free(spec):
+    W2, H2 = spec["width"], spec["height"]
+    nodes = {n["id"]: n for n in spec["node"]}
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W2} {H2}" width="{W2}" height="{H2}">',
+         f'<rect width="{W2}" height="{H2}" fill="#ffffff"/>']
+    colors = {"power": INK, "signal": GREEN, "internal": "#444444"}
+    defs = ["<defs>"]
+    for name, col in colors.items():
+        defs.append(f'<marker id="a_{name}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+                    f'orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{col}"/></marker>')
+    defs.append("</defs>")
+    s += defs
+    s.append(t(W2 / 2, 34, spec["title"], 24, True, "#1a1aa6"))
+    s.append(t(W2 / 2, 60, spec["subtitle"], 14, False, "#555555", italic=True))
+    for g in spec.get("group", []):
+        s.append(f'<rect x="{g["x"]}" y="{g["y"]}" width="{g["w"]}" height="{g["h"]}" rx="8" fill="none" '
+                 f'stroke="#888" stroke-width="1.2" stroke-dasharray="6 4"/>')
+        s.append(t(g["x"] + 10, g["y"] + 17, g["label"], 12, True, "#666", anchor="start"))
+    for w in spec.get("wire", []):
+        style = w.get("style", "signal")
+        pts, (lx, ly, anc) = _route(w, nodes)
+        width = LINE if style == "power" else 2
+        path = " ".join(f"{x},{y}" for x, y in pts)
+        arrow = w.get("arrow", "none" if style == "power" else "end")
+        m = ""
+        if arrow in ("end", "both"):
+            m += f' marker-end="url(#a_{style})"'
+        if arrow == "both":
+            m += f' marker-start="url(#a_{style})"'
+        s.append(f'<polyline points="{path}" fill="none" stroke="{colors[style]}" stroke-width="{width}"{m}/>')
+        if w.get("label"):
+            col = RED if style == "power" else (GREEN if style == "signal" else "#444444")
+            s.append(t(lx, ly, w["label"], 12, style != "internal", col, anchor=anc))
+    for n in spec["node"]:
+        s += box(n["x"], n["y"], n["w"], n["h"], n["kind"], n["name"], n.get("sub", []))
+        if n.get("net"):
+            s.append(t(n["x"] + n["w"] / 2, n["y"] - 10, n["net"], 15, True, RED))
+    s.append("</svg>")
+    return "\n".join(s)
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -117,7 +190,7 @@ def main(argv):
     spec_path = Path(argv[1])
     spec = tomllib.loads(spec_path.read_text())
     out = Path(argv[2]) if len(argv) > 2 else spec_path.with_suffix(".svg")
-    out.write_text(render(spec) + "\n")
+    out.write_text((render_free(spec) if spec.get("type") == "free" else render(spec)) + "\n")
     print(f"wrote {out}")
     return 0
 

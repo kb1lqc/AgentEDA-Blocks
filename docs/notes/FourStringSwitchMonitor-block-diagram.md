@@ -10,49 +10,11 @@ Sources: `boards/FourStringSwitchMonitor/*.zen` and the block `spec.md` files. S
 
 Generated from `boards/FourStringSwitchMonitor/block-diagram.toml` by `python3 tools/diagram/diagram.py <spec> <out.svg>`; never hand-edit the SVG. Thick line is the power path, green labels are the 3.3 V logic signals on each block (down arrow in, up arrow out). The four strings are identical (`SwitchString`).
 
-## Level 2: one string (interim Mermaid; to move to the SVG tool)
+## Level 2: one string
 
-```mermaid
-flowchart LR
-    classDef ext fill:#d9d9d9,stroke:#444,color:#000
-    classDef sw fill:#fbe5c8,stroke:#8a5a00,color:#000,stroke-width:1.5px
-    classDef mon fill:#dae3f3,stroke:#2f4a8a,color:#000,stroke-width:1.5px
-    classDef host fill:#e2f0d9,stroke:#3a6b1f,color:#000,stroke-width:1.5px
+![SwitchString detail](../../boards/FourStringSwitchMonitor/docs/string-detail.svg)
 
-    IN["<b>Input</b><br/>VIN"]:::ext
-
-    subgraph SW["Switch: TPS48000HighSideSwitch"]
-        direction LR
-        FET["<b>Power FET</b><br/>soft-start turn-on"]:::sw
-        SH["<b>Shunt</b><br/>4 mΩ"]:::sw
-        PROT["<b>Protection</b><br/>UVLO, OV,<br/>short-circuit latch-off"]:::sw
-        FET ==> SH
-        SH -- "short-circuit sense" --> PROT
-        PROT -- "gate drive" --> FET
-    end
-
-    subgraph MON["Monitor: INA229HighSideMonitor"]
-        direction LR
-        RS["<b>Shunt</b><br/>10 mΩ"]:::mon
-        ADC["<b>INA229</b><br/>current, bus voltage,<br/>power, energy"]:::mon
-        RS -- "Vsense" --> ADC
-    end
-
-    OUT["<b>Output</b><br/>VOUTn<br/>up to 6 A"]:::ext
-    HOST["<b>Host</b>"]:::host
-
-    IN ==> FET
-    SH ==> RS
-    RS ==> OUT
-    OUT -. "VBUS sense" .-> ADC
-
-    HOST -- "EN" --> PROT
-    PROT -- "FAULT_N, PGOOD_N" --> HOST
-    HOST <-- "SPI + CS" --> ADC
-    ADC -- "ALERT_N" --> HOST
-
-    linkStyle 0,4,5,6 stroke:#000,stroke-width:4px
-```
+Generated from `boards/FourStringSwitchMonitor/string-detail.toml` (type `free`) by the same tool. Thick line is the power path, grey lines are signals inside a block, green lines are the 3.3 V logic to the host.
 
 How it reads, left to right:
 - The power path is FET, 4 mΩ shunt, 10 mΩ shunt, output.

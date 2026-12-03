@@ -2,7 +2,7 @@
 name: block-diagram
 description: Make a block diagram of a board or block as SVG from a TOML spec (tools/diagram/diagram.py) with a docs/notes/<Name>-block-diagram.md page. Use when asked for a block diagram, overview figure or "what does this board do" picture of a design in this repo.
 ---
-Tool: `python3 tools/diagram/diagram.py boards/<Board>/block-diagram.toml boards/<Board>/docs/block-diagram.svg` (stdlib only). Write the spec (copy `boards/FourStringSwitchMonitor/block-diagram.toml`), generate, rasterize to check (macOS: `qlmanage -t -s 1400 -o <scratch> <svg>`, crop with a viewBox for wide figures), and read the PNG before pushing. Mermaid auto-layout cannot make the fixed-grid Fox-1 look, so use it only for a quick internal-loop sketch. The script handles the channel-row layout; extend it, do not hand-edit the SVG.
+Tool: `python3 tools/diagram/diagram.py boards/<Board>/block-diagram.toml boards/<Board>/docs/block-diagram.svg` (stdlib only). Write the spec (copy `boards/FourStringSwitchMonitor/block-diagram.toml`), generate, rasterize to check (macOS: `qlmanage -t -s 1400 -o <scratch> <svg>`, crop with a viewBox for wide figures), and read the PNG before pushing. Mermaid auto-layout cannot make the fixed-grid Fox-1 look, so use it only for a quick internal-loop sketch. Two spec types: `channels` (level 1, identical rows) and `free` (level 2, nodes at x,y plus wires; copy `boards/FourStringSwitchMonitor/string-detail.toml`). Extend the script, do not hand-edit the SVG.
 
 Style target: the AMSAT Fox-1 MPPT figures. High level, but enough detail to be useful. Read the `.zen` files and the block `spec.md` and `reference.zen` first; every value on a diagram comes from them.
 
