@@ -6,43 +6,11 @@ Sources: `boards/FourStringSwitchMonitor/*.zen` and the block `spec.md` files. S
 
 ## Level 1: board
 
-```mermaid
-flowchart LR
-    classDef ext fill:#d9d9d9,stroke:#444,color:#000
-    classDef blk fill:#dae3f3,stroke:#2f4a8a,color:#000,stroke-width:1.5px
-    classDef host fill:#e2f0d9,stroke:#3a6b1f,color:#000,stroke-width:1.5px
-    classDef junc fill:#000,stroke:#000,color:#000
+![FourStringSwitchMonitor block diagram](../../boards/FourStringSwitchMonitor/docs/block-diagram.svg)
 
-    VIN["<b>Input</b><br/>28 V nominal<br/>(12 V to 40 V block rating)"]:::ext
+Generated from `boards/FourStringSwitchMonitor/block-diagram.toml` by `python3 tools/diagram/diagram.py <spec> <out.svg>`; never hand-edit the SVG. Thick line is the power path, green labels are the 3.3 V logic signals on each block (down arrow in, up arrow out). The four strings are identical (`SwitchString`).
 
-    S1["<b>String 1</b><br/>Switch + Monitor"]:::blk
-    S2["<b>String 2</b><br/>Switch + Monitor"]:::blk
-    S3["<b>String 3</b><br/>Switch + Monitor"]:::blk
-    S4["<b>String 4</b><br/>Switch + Monitor"]:::blk
-
-    O1["<b>Out 1</b>"]:::ext
-    O2["<b>Out 2</b>"]:::ext
-    O3["<b>Out 3</b>"]:::ext
-    O4["<b>Out 4</b>"]:::ext
-
-    J((" ")):::junc
-    HOST["<b>Host</b><br/>3.3 V supply in<br/>SPI master<br/>enable and status lines"]:::host
-
-    VIN ==> S1 & S2 & S3 & S4
-    S1 ==> O1
-    S2 ==> O2
-    S3 ==> O3
-    S4 ==> O4
-
-    S1 & S2 & S3 & S4 <-. "per-string control,<br/>shared SPI bus" .-> J
-    J <-.-> HOST
-
-    linkStyle 0,1,2,3,4,5,6,7 stroke:#000,stroke-width:4px
-```
-
-Thick line is the power path. Dotted lines are 3.3 V logic. The four strings are identical (`SwitchString`); only the input, the output and the control lines differ.
-
-## Level 2: one string
+## Level 2: one string (interim Mermaid; to move to the SVG tool)
 
 ```mermaid
 flowchart LR

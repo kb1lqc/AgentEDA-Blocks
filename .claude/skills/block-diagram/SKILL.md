@@ -1,7 +1,9 @@
 ---
 name: block-diagram
-description: Write a Mermaid block diagram of a board or block (docs/notes/<Name>-block-diagram.md). Use when asked for a block diagram, overview figure or "what does this board do" picture of a design in this repo.
+description: Make a block diagram of a board or block as SVG from a TOML spec (tools/diagram/diagram.py) with a docs/notes/<Name>-block-diagram.md page. Use when asked for a block diagram, overview figure or "what does this board do" picture of a design in this repo.
 ---
+Tool: `python3 tools/diagram/diagram.py boards/<Board>/block-diagram.toml boards/<Board>/docs/block-diagram.svg` (stdlib only). Write the spec (copy `boards/FourStringSwitchMonitor/block-diagram.toml`), generate, rasterize to check (macOS: `qlmanage -t -s 1400 -o <scratch> <svg>`, crop with a viewBox for wide figures), and read the PNG before pushing. Mermaid auto-layout cannot make the fixed-grid Fox-1 look, so use it only for a quick internal-loop sketch. The script handles the channel-row layout; extend it, do not hand-edit the SVG.
+
 Style target: the AMSAT Fox-1 MPPT figures. High level, but enough detail to be useful. Read the `.zen` files and the block `spec.md` and `reference.zen` first; every value on a diagram comes from them.
 
 ## Structure: levels, each readable alone
@@ -18,6 +20,6 @@ Open the file with one paragraph on what the design does (its point), not what i
 - Values only from the `.zen`, `spec.md` or `reference.zen` (config values, not analysis results). No arithmetic. A value you cannot cite is left off.
 - Say below the diagram how to read it (power path, protection loop, who talks to the host) in a few bullets, then the open items from the `.zen` docstring.
 - Signal directions inferred from pin names are not facts: confirm them against the block port tables or leave the arrows undirected.
-- No Mermaid renderer is installed by default; say the diagram was not rendered unless you rendered it.
+- Look at the rendered image before claiming it is done; say so if you could not render it.
 
 Reference: `docs/notes/FourStringSwitchMonitor-block-diagram.md`.

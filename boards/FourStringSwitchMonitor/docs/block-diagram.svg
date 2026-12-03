@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 736" width="1120" height="736">
+<rect width="1120" height="736" fill="#ffffff"/>
+<text x="560.0" y="34" text-anchor="middle" fill="#1a1aa6" style="font-family:Helvetica,Arial,sans-serif;font-size:24px;font-weight:700;font-style:normal">FourStringSwitchMonitor</text>
+<text x="560.0" y="60" text-anchor="middle" fill="#555555" style="font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:400;font-style:italic">One 28 V input, four switched and monitored outputs. Block diagram, schematic phase.</text>
+<rect x="28" y="339.0" width="150" height="80" fill="#d9d9d9" stroke="#444444" stroke-width="2"/>
+<text x="103.0" y="366.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Input</text>
+<text x="103.0" y="384.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">28 V nominal</text>
+<text x="103.0" y="402.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">12 V to 40 V rating</text>
+<text x="214" y="369.0" text-anchor="middle" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;font-style:normal">VIN</text>
+<line x1="178" y1="379.0" x2="250" y2="379.0" stroke="#111111" stroke-width="5"/>
+<line x1="250" y1="154.0" x2="250" y2="604.0" stroke="#111111" stroke-width="5"/>
+<rect x="282" y="96" width="456" height="126" rx="8" fill="none" stroke="#888" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="292" y="113" text-anchor="start" fill="#666" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">String 1 (SwitchString)</text>
+<line x1="250" y1="154.0" x2="300" y2="154.0" stroke="#111111" stroke-width="5"/>
+<line x1="470" y1="154.0" x2="550" y2="154.0" stroke="#111111" stroke-width="5"/>
+<line x1="720" y1="154.0" x2="810" y2="154.0" stroke="#111111" stroke-width="5"/>
+<text x="510.0" y="145.0" text-anchor="middle" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:400;font-style:normal">BUS_MID</text>
+<rect x="300" y="126.0" width="170" height="56" fill="#f5a623" stroke="#8a5a00" stroke-width="2"/>
+<text x="385.0" y="141.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Switch</text>
+<text x="385.0" y="159.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">TPS48000</text>
+<text x="385.0" y="177.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">latch-off on short</text>
+<text x="385.0" y="204.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↓ EN1</text>
+<text x="385.0" y="219.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↑ FAULT_N1, PGOOD_N1</text>
+<rect x="550" y="126.0" width="170" height="56" fill="#b4c7e7" stroke="#2f4a8a" stroke-width="2"/>
+<text x="635.0" y="141.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Monitor</text>
+<text x="635.0" y="159.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">INA229</text>
+<text x="635.0" y="177.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">I, V, P, E over SPI</text>
+<text x="635.0" y="204.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↓ CS1, shared CLK/MOSI/MISO</text>
+<text x="635.0" y="219.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↑ ALERT_N1</text>
+<text x="818" y="150.0" text-anchor="start" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;font-style:normal">VOUT1</text>
+<text x="818" y="168.0" text-anchor="start" fill="#555" style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:400;font-style:normal">J_OUT1 / J_GND1</text>
+<rect x="282" y="246" width="456" height="126" rx="8" fill="none" stroke="#888" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="292" y="263" text-anchor="start" fill="#666" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">String 2 (SwitchString)</text>
+<line x1="250" y1="304.0" x2="300" y2="304.0" stroke="#111111" stroke-width="5"/>
+<line x1="470" y1="304.0" x2="550" y2="304.0" stroke="#111111" stroke-width="5"/>
+<line x1="720" y1="304.0" x2="810" y2="304.0" stroke="#111111" stroke-width="5"/>
+<text x="510.0" y="295.0" text-anchor="middle" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:400;font-style:normal">BUS_MID</text>
+<rect x="300" y="276.0" width="170" height="56" fill="#f5a623" stroke="#8a5a00" stroke-width="2"/>
+<text x="385.0" y="291.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Switch</text>
+<text x="385.0" y="309.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">TPS48000</text>
+<text x="385.0" y="327.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">latch-off on short</text>
+<text x="385.0" y="354.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↓ EN2</text>
+<text x="385.0" y="369.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↑ FAULT_N2, PGOOD_N2</text>
+<rect x="550" y="276.0" width="170" height="56" fill="#b4c7e7" stroke="#2f4a8a" stroke-width="2"/>
+<text x="635.0" y="291.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Monitor</text>
+<text x="635.0" y="309.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">INA229</text>
+<text x="635.0" y="327.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">I, V, P, E over SPI</text>
+<text x="635.0" y="354.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↓ CS2, shared CLK/MOSI/MISO</text>
+<text x="635.0" y="369.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↑ ALERT_N2</text>
+<text x="818" y="300.0" text-anchor="start" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;font-style:normal">VOUT2</text>
+<text x="818" y="318.0" text-anchor="start" fill="#555" style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:400;font-style:normal">J_OUT2 / J_GND2</text>
+<rect x="282" y="396" width="456" height="126" rx="8" fill="none" stroke="#888" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="292" y="413" text-anchor="start" fill="#666" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">String 3 (SwitchString)</text>
+<line x1="250" y1="454.0" x2="300" y2="454.0" stroke="#111111" stroke-width="5"/>
+<line x1="470" y1="454.0" x2="550" y2="454.0" stroke="#111111" stroke-width="5"/>
+<line x1="720" y1="454.0" x2="810" y2="454.0" stroke="#111111" stroke-width="5"/>
+<text x="510.0" y="445.0" text-anchor="middle" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:400;font-style:normal">BUS_MID</text>
+<rect x="300" y="426.0" width="170" height="56" fill="#f5a623" stroke="#8a5a00" stroke-width="2"/>
+<text x="385.0" y="441.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Switch</text>
+<text x="385.0" y="459.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">TPS48000</text>
+<text x="385.0" y="477.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">latch-off on short</text>
+<text x="385.0" y="504.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↓ EN3</text>
+<text x="385.0" y="519.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↑ FAULT_N3, PGOOD_N3</text>
+<rect x="550" y="426.0" width="170" height="56" fill="#b4c7e7" stroke="#2f4a8a" stroke-width="2"/>
+<text x="635.0" y="441.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Monitor</text>
+<text x="635.0" y="459.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">INA229</text>
+<text x="635.0" y="477.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">I, V, P, E over SPI</text>
+<text x="635.0" y="504.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↓ CS3, shared CLK/MOSI/MISO</text>
+<text x="635.0" y="519.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↑ ALERT_N3</text>
+<text x="818" y="450.0" text-anchor="start" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;font-style:normal">VOUT3</text>
+<text x="818" y="468.0" text-anchor="start" fill="#555" style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:400;font-style:normal">J_OUT3 / J_GND3</text>
+<rect x="282" y="546" width="456" height="126" rx="8" fill="none" stroke="#888" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="292" y="563" text-anchor="start" fill="#666" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">String 4 (SwitchString)</text>
+<line x1="250" y1="604.0" x2="300" y2="604.0" stroke="#111111" stroke-width="5"/>
+<line x1="470" y1="604.0" x2="550" y2="604.0" stroke="#111111" stroke-width="5"/>
+<line x1="720" y1="604.0" x2="810" y2="604.0" stroke="#111111" stroke-width="5"/>
+<text x="510.0" y="595.0" text-anchor="middle" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:400;font-style:normal">BUS_MID</text>
+<rect x="300" y="576.0" width="170" height="56" fill="#f5a623" stroke="#8a5a00" stroke-width="2"/>
+<text x="385.0" y="591.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Switch</text>
+<text x="385.0" y="609.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">TPS48000</text>
+<text x="385.0" y="627.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">latch-off on short</text>
+<text x="385.0" y="654.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↓ EN4</text>
+<text x="385.0" y="669.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↑ FAULT_N4, PGOOD_N4</text>
+<rect x="550" y="576.0" width="170" height="56" fill="#b4c7e7" stroke="#2f4a8a" stroke-width="2"/>
+<text x="635.0" y="591.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Monitor</text>
+<text x="635.0" y="609.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">INA229</text>
+<text x="635.0" y="627.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">I, V, P, E over SPI</text>
+<text x="635.0" y="654.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↓ CS4, shared CLK/MOSI/MISO</text>
+<text x="635.0" y="669.0" text-anchor="middle" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">↑ ALERT_N4</text>
+<text x="818" y="600.0" text-anchor="start" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;font-style:normal">VOUT4</text>
+<text x="818" y="618.0" text-anchor="start" fill="#555" style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:400;font-style:normal">J_OUT4 / J_GND4</text>
+<rect x="960" y="304.0" width="140" height="150" fill="#a9d18e" stroke="#3a6b1f" stroke-width="2"/>
+<text x="1030.0" y="339.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Host</text>
+<text x="1030.0" y="357.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">3.3 V supply in</text>
+<text x="1030.0" y="375.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">SPI master</text>
+<text x="1030.0" y="393.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">EN, CS in</text>
+<text x="1030.0" y="411.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">FAULT_N, PGOOD_N,</text>
+<text x="1030.0" y="429.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">ALERT_N out</text>
+</svg>
