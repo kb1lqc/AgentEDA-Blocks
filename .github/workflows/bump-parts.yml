@@ -1,0 +1,136 @@
+name: bump-parts
+# Opens the "Bump AgentEDA-Parts to vX.Y.Z" PR by itself. Every 6 hours, and on demand (Actions > bump-parts > Run
+# workflow, optional version), it finds the newest library release tag (vX.Y.Z) of AgentEDA-Parts. If that is newer than
+# PARTS_VERSION in analysis/_zl.py and no bump/parts-<tag> PR or branch exists, it runs tools/bump_library.py <tag> --commit
+# on CI's own toolchain (same pcb, KiCad image and Python as verify), pushes bump/parts-<tag> and opens the PR.
+# It never merges and never tags; the PR is reviewed and merged by a person.
+# Needs the repository secret BUMP_TOKEN: a fine-grained personal access token for this repo with Contents and Pull
+# requests: read and write. A PR opened with the default GITHUB_TOKEN would not start the verify check.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Parts release tag to bump to, e.g. v0.14.0 (empty: the newest vX.Y.Z tag)"
+        type: string
+        default: ""
+  schedule:
+    - cron: "17 */6 * * *"
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: bump-parts
+  cancel-in-progress: false
+env:
+  PCB_VERSION: v0.4.105
+  KICAD_IMAGE_TAG: 10.0.8
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which release, if any
+        id: plan
+        env:
+          INPUT: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          HAVE_TOKEN: ${{ secrets.BUMP_TOKEN != '' }}
+        run: |
+          set -eu
+          cur=$(sed -n 's/^PARTS_VERSION = "\(.*\)"/\1/p' analysis/_zl.py)
+          want=$INPUT
+          if [ -z "$want" ]; then
+            want=$(git ls-remote --tags --refs https://github.com/kb1lqc/AgentEDA-Parts.git \
+              | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          fi
+          echo "$want" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a library release tag: '$want'"; exit 1; }
+          if [ "$want" = "$cur" ] || [ "$(printf '%s\n%s\n' "$cur" "$want" | sort -V | tail -n 1)" = "$cur" ]; then
+            echo "PARTS_VERSION $cur is current (newest release $want): nothing to do" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -n "$(gh pr list --state all --head "bump/parts-$want" --json number --jq '.[].number')" ] \
+             || git ls-remote --exit-code --heads origin "bump/parts-$want" > /dev/null 2>&1; then
+            echo "A bump/parts-$want PR or branch already exists: nothing to do" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$HAVE_TOKEN" != "true" ]; then
+            echo "::error::Parts $want is newer than $cur but the BUMP_TOKEN secret is not set (see the header of this workflow)"
+            exit 1
+          fi
+          echo "version=$want" >> "$GITHUB_OUTPUT"
+          echo "Bumping $cur to $want" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  bump:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      KICAD_CLI: ${{ github.workspace }}/AgentEDA-Blocks/.github/scripts/kicad-cli
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: AgentEDA-Blocks
+          fetch-depth: 0  # sheet hash stamps compare against each sheet's last commit
+          token: ${{ secrets.BUMP_TOKEN }}  # pushes made with it start the PR's verify check
+      - uses: actions/checkout@v4
+        with:
+          repository: kb1lqc/AgentEDA-Parts
+          ref: ${{ needs.plan.outputs.version }}
+          path: AgentEDA-Parts
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools (matplotlib, poppler, zsh, KiCad ${{ env.KICAD_IMAGE_TAG }} image, pcb ${{ env.PCB_VERSION }})
+        run: |
+          pip install --quiet matplotlib
+          sudo apt-get install -y --no-install-recommends poppler-utils zsh > /dev/null
+          docker pull -q "kicad/kicad:$KICAD_IMAGE_TAG" > /dev/null
+          "$KICAD_CLI" version
+          AgentEDA-Blocks/.github/scripts/install-pcb.sh
+      - name: tools/bump_library.py --commit
+        working-directory: AgentEDA-Blocks
+        run: |
+          set -o pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "bump/parts-$VERSION"
+          python3 tools/bump_library.py "$VERSION" --commit --library ../AgentEDA-Parts | tee "$RUNNER_TEMP/bump.out"
+      - name: Push and open the PR
+        working-directory: AgentEDA-Blocks
+        env:
+          GH_TOKEN: ${{ secrets.BUMP_TOKEN }}
+        run: |
+          set -eu
+          git push origin "bump/parts-$VERSION"
+          table=$(sed -n '/^component  *| old/,$p' "$RUNNER_TEMP/bump.out" | sed '/^done;/d')
+          {
+            echo "Automatic bump by the bump-parts workflow: \`python3 tools/bump_library.py $VERSION --commit\` on CI's toolchain (same pcb, KiCad image and Python 3.12 as the verify check)."
+            echo
+            echo '```'
+            echo "$table"
+            echo '```'
+            echo
+            echo "- The verify check on this PR decides. It never tags and never merges; a person reviews and merges."
+            echo "- Reported numbers: see the diff of \`benches/*/docs/design-analysis/values.json\` and the generated reports."
+            echo "- Labels are computed by \`agenteda status\`; this bump stamps nothing."
+            echo
+            echo "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "bump/parts-$VERSION" \
+            --title "Bump AgentEDA-Parts to $VERSION" --body-file "$RUNNER_TEMP/body.md" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bump-logs
+          path: ${{ runner.temp }}/bump.out
+          if-no-files-found: ignore
