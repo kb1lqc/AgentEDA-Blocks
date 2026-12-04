@@ -68,7 +68,13 @@ echo "== sheet title-block hashes (tools/schematic/stamp_hash.py --check)"
 if python3 tools/schematic/stamp_hash.py --check 2>&1 | sed 's/^/      /'; [[ ${pipestatus[1]} == 0 ]]; then :; else fail=1; fi
 echo "== schematic PDFs (benches/*/docs/<bench name>.pdf)"
 benches=(${zens:h})
-tools/schematic/export_pdf.sh --check $benches | sed 's/^/      /' || fail=1
+# PDF bytes depend on the KiCad version: strict only on CI's (KICAD_IMAGE_TAG in verify.yml); elsewhere a warning, and
+# the PDFs to commit are CI's (artifact schematic-pdfs).
+pin=$(sed -n -E 's/^ *KICAD_IMAGE_TAG: *([0-9.]+).*/\1/p' .github/workflows/verify.yml | head -1)
+have=$(${KICAD_CLI:-/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli} --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+if tools/schematic/export_pdf.sh --check $benches 2>&1 | sed 's/^/      /'; [[ ${pipestatus[1]} == 0 ]]; then :
+elif [[ -n $pin && $have != $pin ]]; then echo "      WARN: KiCad ${have:-not found} here, CI uses $pin: PDF bytes are enforced in CI only; commit CI's PDFs (artifact schematic-pdfs)"
+else fail=1; fi
 echo "== design-analysis PDFs (benches/*/docs/design-analysis.pdf vs its .md; python3 -m analysis.md_pdf --check)"
 if python3 -m analysis.md_pdf --check benches/*/docs/design-analysis.md 2>&1 | sed 's/^/      /'; [[ ${pipestatus[1]} == 0 ]]; then :; else fail=1; fi
 echo "== merge conflict markers (tracked text files)"

@@ -185,6 +185,8 @@ INA229HighSideMonitor = Module("github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229H
 
 Then rerun the analysis with your own values, from a checkout at the same version:
 `python3 blocks/<Block>/analysis.py --params <your.json> --out <your docs folder> --instance <NAME>`.
+A board in `boards/` gets a computed label (`boards/<B>/docs/label.md`, `docs/spec/blocks.md` "Board label"):
+DRAFT until its blocks, parts and board analysis allow more.
 To copy the reference schematic onto your board, use `tools/schematic/stamp_block.py`.
 
 ## What's where
