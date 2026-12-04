@@ -88,6 +88,24 @@ jobs:
         if: always()
         working-directory: AgentEDA-Blocks
         run: python3 .github/scripts/summary.py blocks "$RUNNER_TEMP/verify.out" $(ls "$RUNNER_TEMP"/*.out | grep -v '/verify.out$') >> "$GITHUB_STEP_SUMMARY"
+      - name: Schematic PDFs from CI's KiCad (artifact schematic-pdfs; commit these when check_sync says STALE)
+        if: always()
+        working-directory: AgentEDA-Blocks
+        run: |
+          mkdir -p "$RUNNER_TEMP/schematic-pdfs"
+          for b in benches/*/ boards/*/; do
+            [ -d "$b/eda" ] || continue
+            zsh tools/schematic/export_pdf.sh "${b%/}" || true
+            for f in "${b%/}"/docs/*.pdf; do
+              case "$f" in */design-analysis.pdf) ;; *) [ -f "$f" ] && install -D "$f" "$RUNNER_TEMP/schematic-pdfs/$f" ;; esac
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schematic-pdfs
+          path: ${{ runner.temp }}/schematic-pdfs
+          if-no-files-found: ignore
       - name: Logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

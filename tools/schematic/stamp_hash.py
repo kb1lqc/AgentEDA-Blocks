@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stamp each KiCad sheet's title block with the short hash of the commit that last changed that sheet's content.
 
-    python3 tools/schematic/stamp_hash.py [sheets...]          write: set each sheet's stamp (default benches/*/eda/*.kicad_sch)
+    python3 tools/schematic/stamp_hash.py [sheets...]          write: set each sheet's stamp (default benches/*/eda/*.kicad_sch and boards/*/eda/*.kicad_sch)
     python3 tools/schematic/stamp_hash.py --check [sheets...]  verify: exit 1 if a committed, unchanged sheet carries the wrong stamp
 
 The stamp is the `comment 1` line of the title block, e.g. `github.com/kb1lqc/AgentEDA-Blocks @ 66b8398: benches/...`.
@@ -98,7 +98,8 @@ def title_comment(sheet_path, subdir):
 def _sheets(args):
     if args:
         return [str(Path(a).resolve()) for a in args]
-    return sorted(glob.glob(str(REPO / "benches" / "*" / "eda" / "*.kicad_sch")))
+    return sorted(glob.glob(str(REPO / "benches" / "*" / "eda" / "*.kicad_sch"))
+                  + glob.glob(str(REPO / "boards" / "*" / "eda" / "*.kicad_sch")))
 
 
 def write(paths):

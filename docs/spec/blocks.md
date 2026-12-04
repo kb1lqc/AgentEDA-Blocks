@@ -82,6 +82,14 @@ Power paths through a block are nets, not rail symbols. Rails that only feed par
 - Values files are keyed by instance name; the notes script fills each instance's notes on the parent sheet.
 - Design-value change loop: edit analysis/`.zen` configs (never the sheet) -> analysis -> `update_notes` script (run twice; the second run changes nothing) -> apply twice, netlist diff, build, ERC, PDF export, sync check. Grep `.zen` comments, spec and README for the old numbers and replace copies with cites. If a note's wording changes, edit it once in the `.kicad_sch` keeping the line count, then extend the rule.
 
+## Board label
+A board (`boards/<B>/<B>.zen`, built from blocks) carries a computed label in `boards/<B>/docs/label.md`, written by
+`python3 tools/board_label.py` and checked by `tools/verify.py` (stale fails). Never typed. A board is never higher than
+its lowest block at the block's pinned tag (root `pcb.toml`), and it is DRAFT while any of these holds: a block has no
+label at its pinned tag, a block is DRAFT, the board has parts that are not library parts (generic headers, placeholder
+connectors), or there is no board analysis (`boards/<B>/analysis.py`). `agenteda status` shows each board's line.
+A full `tools/verify.py` run also builds every board and runs the schematic sync check on it (sheets, hashes, PDF).
+
 ## Schematic reuse
 `pcb` generates one unarranged child sheet per instance in the board's own `eda/`; a module's `Project(path=)` is not a template. Each board stamps the block's reference sheet:
 1. `pcb apply schematic --no-open` once, so the root has sheet symbols and refdes/UUIDs.
