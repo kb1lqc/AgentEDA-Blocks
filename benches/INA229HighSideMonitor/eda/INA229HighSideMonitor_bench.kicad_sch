@@ -1,7 +1,7 @@
 (kicad_sch
 	(version 20260306)
 	(generator "diode")
-	(generator_version "0.4.106")
+	(generator_version "0.4.109")
 	(uuid "513d9cc1-d27a-514d-a37c-2f1ca04dddfa")
 	(paper "USLedger")
 	(title_block
@@ -9,7 +9,7 @@
 		(date "2026-11-17")
 		(rev "A")
 		(company "Bryce Salmi Consulting")
-		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 5d00be5: benches/INA229HighSideMonitor")
+		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 5c0b840: benches/INA229HighSideMonitor")
 		(comment 2 "Bench: 12-40 V, 6 A high-side reference instance of INA229HighSideMonitor, SPI")
 		(comment 3 "Author: Bryce Salmi")
 	)

@@ -1,7 +1,7 @@
 [dependencies]
-"github.com/kb1lqc/AgentEDA-Parts/components/Infineon/ISC035N10NM5LF2" = "0.7.0"
-"github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM188" = "0.6.0"
-"github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM21B" = "0.6.0"
-"github.com/kb1lqc/AgentEDA-Parts/components/Panasonic/ERJ-3EKF" = "0.7.0"
-"github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/TPS48000QDGXQ1" = "0.7.0"
-"github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512-LOW" = "0.6.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/Infineon/ISC035N10NM5LF2" = "0.8.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM188" = "0.7.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM21B" = "0.7.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/Panasonic/ERJ-3EKF" = "0.8.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/TPS48000QDGXQ1" = "0.8.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512-LOW" = "0.7.0"
