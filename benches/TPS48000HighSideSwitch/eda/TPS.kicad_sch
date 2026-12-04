@@ -9,7 +9,7 @@
 		(date "2026-11-16")
 		(rev "A")
 		(company "Bryce Salmi Consulting")
-		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 5d00be5: blocks/TPS48000HighSideSwitch")
+		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 5c0b840: blocks/TPS48000HighSideSwitch")
 		(comment 2 "Reference sheet: TPS48000 high-side switch, on-block shunt, latch-off, status")
 		(comment 3 "Author: Bryce Salmi")
 	)
