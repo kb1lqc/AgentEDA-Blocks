@@ -68,7 +68,7 @@ echo "== sheet title-block hashes (tools/schematic/stamp_hash.py --check)"
 if python3 tools/schematic/stamp_hash.py --check 2>&1 | sed 's/^/      /'; [[ ${pipestatus[1]} == 0 ]]; then :; else fail=1; fi
 echo "== schematic PDFs (benches/*/docs/<bench name>.pdf)"
 benches=(${zens:h})
-tools/schematic/export_pdf.sh --check $benches | sed 's/^/      /' || fail=1
+if tools/schematic/export_pdf.sh --check $benches 2>&1 | sed 's/^/      /'; [[ ${pipestatus[1]} == 0 ]]; then :; else fail=1; fi
 echo "== design-analysis PDFs (benches/*/docs/design-analysis.pdf vs its .md; python3 -m analysis.md_pdf --check)"
 if python3 -m analysis.md_pdf --check benches/*/docs/design-analysis.md 2>&1 | sed 's/^/      /'; [[ ${pipestatus[1]} == 0 ]]; then :; else fail=1; fi
 echo "== merge conflict markers (tracked text files)"
