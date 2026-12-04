@@ -9,7 +9,7 @@
 		(date "2026-12-02")
 		(rev "A")
 		(company "Bryce Salmi Consulting")
-		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 1500363: boards/FourStringSwitchMonitor")
+		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 16ca3c5: boards/FourStringSwitchMonitor")
 		(comment 2 "One switched, monitored string: switch, then monitor")
 		(comment 3 "Author: Bryce Salmi")
 	)
