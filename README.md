@@ -26,6 +26,10 @@ the plugin on, and ask in plain words:
 | "I changed the divider; rerun and check." | the block's `analysis.py`, then `agenteda verify` |
 | "Get it ready to push." | `agenteda verify --ci` (CI's steps, `tools/preflight.py`) |
 | "Show me the INA229 bench." | `agenteda show INA229HighSideMonitor` |
+| "New block: <what it must do and its limits>." | spec first, then the steps in [CONTRIBUTING](CONTRIBUTING.md#submit-a-circuit-block), one decision card at a time |
+
+Worked examples, from first session to a new block and a board built from blocks:
+[AgentEDA, "Examples"](https://github.com/kb1lqc/AgentEDA#examples-all-in-claude-code).
 
 The plugin carries the skills (`ee-design`, `reusable-blocks`, `schematic-style`, `zener-language`, ...), refuses the
 stamp tools to the agent, and warns on edits to generated reports. The commands below still work without it.
@@ -95,6 +99,10 @@ when every machine check passes, REVIEWED when every row and formula it uses has
 `docs/spec/labels.md`). Labels are not failures; the verdicts stay PASS or FAIL.
 
 ### Reviewing datasheet numbers
+In Claude Code, from a working clone of the library on a branch: "show the rows INA229HighSideMonitor reads" shows one
+row and its datasheet crop at a time; you reply `ok` or what is wrong, then approve one stamp command
+([AgentEDA, example 3](https://github.com/kb1lqc/AgentEDA#3-verify-a-part-parameter-stamp-a-row)). Without Claude Code:
+
 1. See which numbers a block uses that nobody has checked: `python3 tools/review_packet.py <Block> --out-dir <folder>`.
 2. In the library repo, run `python3 tools/review.py --block <Block> --blocks-repo <this repo>`. It opens a page with each
    number beside its datasheet image and a tick box.
@@ -185,9 +193,13 @@ INA229HighSideMonitor = Module("github.com/kb1lqc/AgentEDA-Blocks/blocks/INA229H
 
 Then rerun the analysis with your own values, from a checkout at the same version:
 `python3 blocks/<Block>/analysis.py --params <your.json> --out <your docs folder> --instance <NAME>`.
+To copy the reference schematic onto your board, use `tools/schematic/stamp_block.py` (`docs/spec/blocks.md`,
+"Schematic reuse"). No tool yet runs every instance at once or adds up results that span blocks: until it exists, a
+bench number reused at a different operating point is an open item.
 A board in `boards/` gets a computed label (`boards/<B>/docs/label.md`, `docs/spec/blocks.md` "Board label"):
-DRAFT until its blocks, parts and board analysis allow more.
-To copy the reference schematic onto your board, use `tools/schematic/stamp_block.py`.
+DRAFT until its blocks, parts and board analysis allow more. A worked board made of blocks is
+[`boards/FourStringSwitchMonitor`](boards/FourStringSwitchMonitor); see
+[AgentEDA, example 5](https://github.com/kb1lqc/AgentEDA#5-a-larger-circuit-made-of-blocks-a-board).
 
 ## What's where
 

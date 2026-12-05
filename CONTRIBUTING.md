@@ -21,8 +21,7 @@ git -C AgentEDA-Blocks config core.hooksPath tools/git
 
 - The library checkout must be a clean, tagged release. The version is in `analysis/_zl.py` as `PARTS_VERSION`.
   Use the same version here.
-- Keep the library outside this repo. A nested workspace is rejected by `tools/check_env.py`, so keep the library
-  outside this repo.
+- Keep the library outside this repo: `tools/check_env.py` rejects a nested workspace.
 - Do not edit the library checkout here. Library changes go through the library repo (see its `CONTRIBUTING.md`).
 - The git hook (`core.hooksPath`) runs `tools/check_env.py` on every commit, and checks that schematics match the `.zen`
   files when a commit touches them.
@@ -113,8 +112,8 @@ How to get rows verified: the rows are checked in the library repo. Read the lib
 parameters (the human check)":
 https://github.com/kb1lqc/AgentEDA-Parts/blob/main/CONTRIBUTING.md#verify-parameters-the-human-check
 
-Rows are checked and stamped only by a person, in the library repo. Agents never stamp. Equations are reviewed here:
-`python3 tools/equations.py page --out-dir <dir> <Block>`, then `stamp <id>` (README "Verify and review").
+Rows are checked and stamped only by a person, in the library repo. Agents never stamp. Equations are reviewed here, in
+your own terminal: `python3 tools/equations.py review <Block>` (README, "Reviewing formulas").
 
 The quick way: in your library working copy, run `python3 tools/review.py --block <Block>` (for example
 `--block INA229HighSideMonitor`; add `--blocks-repo <path to this repo>` if it is not next to the library). It reads
