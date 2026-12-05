@@ -670,6 +670,26 @@ class Stamp(Fixture):
             self.assertEqual(rc, 1)
         self.assertNotIn("verified", (self.zl / "components/Mfr/Part/equations.toml").read_text())
 
+    @unittest.skipUnless(PINNED, "stamping needs Python 3.12")
+    def test_stamp_approved_in_claude_code_writes_and_marks(self):
+        argv = ["--root", str(self.root), "--zl", str(self.zl), "stamp", "--who", "tester", "--approved-in-claude-code"]
+        with mock.patch.dict(os.environ, {"CLAUDECODE": "1"}):
+            rc, out = quiet(argv + ["eq.divider:ratio"])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("approved in Claude Code", out)
+        self.assertEqual(self.eq("eq.divider.ratio").state, "HUMAN_VERIFIED")
+        line = next(x for x in (self.root / "equations/divider.toml").read_text().split("\n") if x.startswith("verified"))
+        self.assertTrue(line.endswith(eqt.MARK), line)
+
+    @unittest.skipUnless(PINNED, "stamping needs Python 3.12")
+    def test_flag_outside_claude_code_adds_no_mark(self):
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+        argv = ["--root", str(self.root), "--zl", str(self.zl), "stamp", "--who", "tester", "--approved-in-claude-code"]
+        with mock.patch.dict(os.environ, env, clear=True):
+            rc, out = quiet(argv + ["eq.divider:ratio"])
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn(eqt.MARK, (self.root / "equations/divider.toml").read_text())
+
 
 class Cases(unittest.TestCase):
     def test_write_cases_sorted_deterministic_and_returns_result(self):

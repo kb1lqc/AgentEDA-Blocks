@@ -40,6 +40,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Human equation stamps name the PR author (tools/check_stamps.py)
+        if: github.event_name == 'pull_request'
+        working-directory: AgentEDA-Blocks
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 tools/check_stamps.py --author "$AUTHOR" --base "$BASE" --head HEAD
       - name: Tools (matplotlib, poppler, zsh, KiCad ${{ env.KICAD_IMAGE_TAG }} image, pcb ${{ env.PCB_VERSION }})
         run: |
           pip install --quiet matplotlib
