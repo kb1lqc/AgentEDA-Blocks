@@ -81,6 +81,12 @@ def main(argv=None):
     results = [run("tools/verify.py", [py, "tools/verify.py"]),
                run("tools/bind.py", [py, "tools/bind.py"]),
                run("tests.test_bind", [py, "-m", "unittest", "tests.test_bind"])]
+    login = subprocess.run(["gh", "api", "user", "--jq", ".login"], capture_output=True, text=True) if _has("gh") else None
+    if login and login.returncode == 0 and login.stdout.strip():
+        results.append(run("tools/check_stamps.py (you as the PR author, against origin/main)",
+                           [py, "tools/check_stamps.py", "--author", login.stdout.strip(), "--base", "origin/main"]))
+    else:
+        print("SKIP  tools/check_stamps.py: no `gh` login to stand for the PR author; CI runs it on the PR")
     if "--no-tests" not in args:
         mods = unit_test_modules(REPO / "tests")
         results.append(run(f"unit tests ({len(mods)} modules)", [py, "-m", "unittest", *mods]))
