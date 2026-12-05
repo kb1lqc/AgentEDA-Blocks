@@ -1,0 +1,182 @@
+# One SwitchString in detail, for tools/diagram/diagram.py (type "free"). Text from SwitchString.zen and the block
+# spec.md and reference.zen files; no analysis results.
+# Regenerate: python3 tools/diagram/diagram.py boards/FourStringSwitchMonitor/string-detail.toml boards/FourStringSwitchMonitor/docs/string-detail.svg
+type = "free"
+width = 1030
+height = 540
+title = "SwitchString: one of four strings"
+subtitle = "Switch block feeds monitor block. Power path left to right; green is the 3.3 V logic to the host."
+
+[[group]]
+x = 190
+y = 104
+w = 350
+h = 300
+label = "Switch: TPS48000HighSideSwitch"
+
+[[group]]
+x = 610
+y = 104
+w = 230
+h = 300
+label = "Monitor: INA229HighSideMonitor"
+
+[[node]]
+id = "in"
+kind = "ext"
+name = "Input"
+sub = ["BUS_IN"]
+net = "VIN"
+x = 30
+y = 150
+w = 110
+h = 56
+
+[[node]]
+id = "fet"
+kind = "switch"
+name = "Power FET"
+sub = ["soft-start turn-on"]
+x = 200
+y = 150
+w = 150
+h = 56
+
+[[node]]
+id = "sh4"
+kind = "switch"
+name = "Shunt"
+sub = ["4 mΩ"]
+x = 420
+y = 150
+w = 100
+h = 56
+
+[[node]]
+id = "prot"
+kind = "switch"
+name = "Protection"
+sub = ["UVLO, OV,", "short-circuit latch-off"]
+x = 200
+y = 310
+w = 300
+h = 70
+
+[[node]]
+id = "sh10"
+kind = "monitor"
+name = "Shunt"
+sub = ["10 mΩ, Kelvin"]
+x = 650
+y = 150
+w = 130
+h = 56
+
+[[node]]
+id = "ina"
+kind = "monitor"
+name = "INA229"
+sub = ["current, bus voltage,", "power, energy"]
+x = 630
+y = 310
+w = 170
+h = 70
+
+[[node]]
+id = "out"
+kind = "ext"
+name = "Output"
+sub = ["BUS_OUT, up to 6 A"]
+net = "VOUTn"
+x = 870
+y = 150
+w = 130
+h = 56
+
+[[node]]
+id = "host"
+kind = "host"
+name = "Host"
+sub = ["3.3 V logic, SPI master"]
+x = 200
+y = 460
+w = 620
+h = 56
+
+# Power path.
+[[wire]]
+from = "in"
+to = "fet"
+style = "power"
+
+[[wire]]
+from = "fet"
+to = "sh4"
+style = "power"
+
+[[wire]]
+from = "sh4"
+to = "sh10"
+style = "power"
+label = "BUS_MID"
+
+[[wire]]
+from = "sh10"
+to = "out"
+style = "power"
+
+# Inside the switch block: short-circuit sense and gate drive.
+[[wire]]
+from = "sh4"
+to = "prot"
+x = 470
+style = "internal"
+label = "sense"
+
+[[wire]]
+from = "prot"
+to = "fet"
+x = 275
+style = "internal"
+label = "gate drive"
+
+# Inside the monitor block.
+[[wire]]
+from = "sh10"
+to = "ina"
+x = 715
+style = "internal"
+label = "Vsense"
+
+[[wire]]
+from = "out"
+to = "ina"
+elbow = true
+style = "internal"
+label = "VBUS sense"
+
+# Host signals.
+[[wire]]
+from = "host"
+to = "prot"
+x = 250
+label = "EN"
+
+[[wire]]
+from = "prot"
+to = "host"
+x = 450
+label = "FAULT_N, PGOOD_N"
+
+[[wire]]
+from = "host"
+to = "ina"
+x = 670
+arrow = "both"
+label = "SPI, CS"
+
+[[wire]]
+from = "ina"
+to = "host"
+x = 770
+label = "ALERT_N"

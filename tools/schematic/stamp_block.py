@@ -18,9 +18,15 @@ This tool replaces it with a copy of the arranged reference sheet:
 Prerequisite: generate the board once (`pcb apply schematic --no-open <board>.zen`) so the root sheet and the
 sheet symbols exist. After stamping, run `pcb apply schematic --no-open` twice (the second must be unchanged).
 
+Nested blocks: with --parent SHEET the instances are sheet symbols inside SHEET's sheet file (eda/<SHEET file>)
+instead of the root. The sheet symbol is looked up by the last dotted segment of the instance name (STR1.INA -> INA),
+then by the full name. The child's instance path is /<root uuid>/<parent sheet symbol uuid>/<child sheet symbol uuid>,
+and sheet pins go into the parent sheet file. Run once per parent. Labels, Path properties and refdes keep the full
+instance name (STR1.INA.SENSE_P).
+
 Usage:
   python3 tools/schematic/stamp_block.py --ref <ref>.kicad_sch --ref-instance INA \\
-      --board <board>.zen --instance NAME [--instance NAME2 ...] [--ref-root <root>.kicad_sch] [--force]
+      --board <board>.zen --instance NAME [--instance NAME2 ...] [--ref-root <root>.kicad_sch] [--force] [--parent SHEET]
 
 A child sheet that already has hand edits (boxes, notes or wires that differ from the reference's) is not
 overwritten without --force. A fresh pcb sheet (no boxes or notes) or an earlier stamp of the same reference is overwritten (idempotent).
@@ -254,7 +260,7 @@ def symbol_map(ref_tree, target_tree, name, ref_instance):
     return m
 
 
-def stamp_child(ref_text, ref_tree, ref_instance, name, project, root_uuid, sheet_uuid, symmap, file_uuid=None):
+def stamp_child(ref_text, ref_tree, ref_instance, name, project, inst_path, symmap, file_uuid=None):
     edits = []
     done = set()  # nodes already given an edit
     top = ref_tree.first("uuid")
@@ -299,14 +305,14 @@ def stamp_child(ref_text, ref_tree, ref_instance, name, project, root_uuid, shee
                 edits.append((pa[1].start, pa[1].end, q(project)))
                 for pth in pr.sub("path"):
                     pta = pth.atoms()
-                    edits.append((pta[1].start, pta[1].end, q(f"/{root_uuid}/{sheet_uuid}")))
+                    edits.append((pta[1].start, pta[1].end, q(inst_path)))
     return apply_edits(ref_text, edits)
 
 
 # --------------------------------------------------------------------------- sheet pin transplant
-def transplant_pins(root_text, root_tree, name, child_tree, ref_sheet, ref_root_text):
-    """Add sheet pins for child hierarchical labels missing on NAME's sheet symbol. Returns (text, [names])."""
-    sheet = find_sheet(root_tree, sheetname=name)
+def transplant_pins(root_text, root_tree, sheet, name, child_tree, ref_sheet, ref_root_text):
+    """Add sheet pins for child hierarchical labels missing on NAME's sheet symbol `sheet` (in the host sheet file:
+    the root, or the --parent sheet file; root_text/root_tree are that file). Returns (text, [names])."""
     have = {p.atoms()[1].value for p in sheet.sub("pin")}
     want = []
     for n in child_tree.sub("hierarchical_label"):
@@ -364,6 +370,8 @@ def main():
     ap.add_argument("--ref-root", help="root sheet holding the reference's sheet symbol (default: a sibling of "
                                        "--ref whose sheet symbol has Sheetfile == the reference file name)")
     ap.add_argument("--force", action="store_true", help="overwrite child sheets that have hand edits")
+    ap.add_argument("--parent", help="sheet symbol on the root holding the instances (e.g. STR1); the instances are "
+                                     "sheet symbols in that sheet's file. Default: instances sit on the root")
     args = ap.parse_args()
 
     ref = Path(args.ref).resolve()
@@ -391,15 +399,36 @@ def main():
     root_text = root_path.read_text()
     root_tree = parse(root_text)
     root_uuid = root_tree.first("uuid").atoms()[1].value
-    print(f"board {project!r}: eda {eda}, root uuid {root_uuid}")
+    # host sheet file holding the instance sheet symbols: the root, or the --parent sheet's file
+    host_path, host_text, host_tree = root_path, root_text, root_tree
+    parent_uuid = None
+    if args.parent:
+        psheet = find_sheet(root_tree, sheetname=args.parent)
+        if psheet is None:
+            sys.exit(f"no sheet symbol named {args.parent!r} in {root_path}")
+        parent_uuid = psheet.first("uuid").atoms()[1].value
+        host_path = eda / (prop(psheet, "Sheetfile") or f"{args.parent}.kicad_sch")
+        if not host_path.exists():
+            sys.exit(f"{host_path} (sheet file of {args.parent!r}) not found")
+        host_text = host_path.read_text()
+        host_tree = parse(host_text)
+    host_label = "root sheet" if not args.parent else f"{host_path.name} sheet"
+
+    def locate(tree, name):
+        if not args.parent:
+            return find_sheet(tree, sheetname=name)
+        return find_sheet(tree, sheetname=name.rsplit(".", 1)[-1]) or find_sheet(tree, sheetname=name)
+
+    print(f"board {project!r}: eda {eda}, root uuid {root_uuid}"
+          + (f", parent {args.parent!r} in {host_path.name}" if args.parent else ""))
     print(f"reference {ref}: {counts(ref_tree)}")
 
     # check every instance first so a refusal leaves everything untouched
     plan = []
     for name in args.instance:
-        sheet = find_sheet(root_tree, sheetname=name)
+        sheet = locate(host_tree, name)
         if sheet is None:
-            sys.exit(f"no sheet symbol named {name!r} in {root_path}; is the instance declared in {args.board}?")
+            sys.exit(f"no sheet symbol named {name!r} in {host_path}; is the instance declared in {args.board}?")
         target = eda / (prop(sheet, "Sheetfile") or f"{name}.kicad_sch")
         if target.exists() and not args.force:
             cur = signature(parse(target.read_text()))
@@ -411,23 +440,25 @@ def main():
 
     for name, sheet, target in plan:
         sheet_uuid = sheet.first("uuid").atoms()[1].value
+        inst_path = f"/{root_uuid}/{sheet_uuid}" if parent_uuid is None else f"/{root_uuid}/{parent_uuid}/{sheet_uuid}"
+        short_path = "/" + "/".join(seg[:8] for seg in inst_path.strip("/").split("/"))
         cur_tree = parse(target.read_text()) if target.exists() else None
         symmap = symbol_map(ref_tree, cur_tree, name, args.ref_instance)
         file_uuid = cur_tree.first("uuid").atoms()[1].value if cur_tree is not None else None
-        out = stamp_child(ref_text, ref_tree, args.ref_instance, name, project, root_uuid, sheet_uuid, symmap,
-                          file_uuid)
+        out = stamp_child(ref_text, ref_tree, args.ref_instance, name, project, inst_path, symmap, file_uuid)
         child_tree = parse(out)
         existed = target.exists()
         target.write_text(out)
         print(f"{name}: {'replaced' if existed else 'wrote'} {target}; {counts(child_tree)}; "
-              f"labels {args.ref_instance}.* -> {name}.*; uuids uuid5; instance path /{root_uuid[:8]}/{sheet_uuid[:8]}")
-        root_text, added = transplant_pins(root_text, root_tree, name, child_tree, ref_sheet, ref_root_text)
+              f"labels {args.ref_instance}.* -> {name}.*; uuids uuid5; instance path {short_path}")
+        host_text, added = transplant_pins(host_text, host_tree, locate(host_tree, name), name, child_tree,
+                                           ref_sheet, ref_root_text)
         if added:
-            root_path.write_text(root_text)
-            root_tree = parse(root_text)
-            print(f"{name}: added root sheet pins {added}")
+            host_path.write_text(host_text)
+            host_tree = parse(host_text)
+            print(f"{name}: added {host_label} pins {added}")
         else:
-            print(f"{name}: root sheet symbol already has a pin for every hierarchical label")
+            print(f"{name}: {host_label} symbol already has a pin for every hierarchical label")
     print("next: pcb apply schematic --no-open <board>.zen, twice (second must say unchanged)")
 
 

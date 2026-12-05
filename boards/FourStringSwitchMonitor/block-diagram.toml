@@ -1,0 +1,35 @@
+# Spec for tools/diagram/diagram.py. Text comes from boards/FourStringSwitchMonitor/*.zen and the block spec.md
+# and reference.zen files; no analysis results. Regenerate: python3 tools/diagram/diagram.py <this file> docs/block-diagram.svg
+title = "FourStringSwitchMonitor"
+subtitle = "One 28 V input, four switched and monitored outputs. Block diagram, schematic phase."
+
+rows = ["1", "2", "3", "4"]
+
+[input]
+name = "Input"
+net = "VIN"
+sub = ["28 V nominal", "12 V to 40 V rating"]
+
+[row]
+label = "String {n} (SwitchString)"
+link = "BUS_MID"
+out_net = "VOUT{n}"
+out_sub = "J_OUT{n} / J_GND{n}"
+
+[[row.stage]]
+kind = "switch"
+name = "Switch"
+sub = ["TPS48000", "latch-off on short"]
+in = ["EN{n}"]
+out = ["FAULT_N{n}, PGOOD_N{n}"]
+
+[[row.stage]]
+kind = "monitor"
+name = "Monitor"
+sub = ["INA229", "I, V, P, E over SPI"]
+in = ["CS{n}, shared CLK/MOSI/MISO"]
+out = ["ALERT_N{n}"]
+
+[host]
+name = "Host"
+sub = ["3.3 V supply in", "SPI master", "EN, CS in", "FAULT_N, PGOOD_N,", "ALERT_N out"]
