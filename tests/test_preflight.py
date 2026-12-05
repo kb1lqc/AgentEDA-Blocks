@@ -27,6 +27,12 @@ class Preflight(unittest.TestCase):
         self.assertIn("python 3.13 here", pf.parity("pcbc 0.4.105\n", WF, "3.13")[0])
         self.assertIn("not found", pf.parity("", WF, "3.12")[0])
 
+    def test_other_kicad_is_reported(self):
+        wf = WF.replace("steps:", "env:\n  KICAD_IMAGE_TAG: 10.0.8\nsteps:")
+        self.assertEqual(pf.parity("pcbc 0.4.105\n", wf, "3.12", kicad_out="10.0.8\n"), [])
+        self.assertIn("KiCad 10.0.1 here, CI uses 10.0.8", pf.parity("pcbc 0.4.105\n", wf, "3.12", kicad_out="10.0.1\n")[0])
+        self.assertEqual(pf.parity("pcbc 0.4.105\n", wf, "3.12"), [])  # not compared when not given
+
 
     def test_unit_test_modules_are_named_and_test_bind_is_excluded(self):
         import tempfile

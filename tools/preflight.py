@@ -11,6 +11,7 @@ workflow's PCB_VERSION or python-version prints a WARNING and the verdict reads 
 Exit 0 only for PASS. Output: one line per step, the last 3 lines of a failing step, one verdict line.
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -27,8 +28,9 @@ def workflow_pins(text):
     return (pcb.group(1) if pcb else None, py.group(1) if py else None)
 
 
-def parity(pcb_out, workflow_text, py_version=None):
-    """List of mismatch descriptions between this machine's toolchain and CI's pins."""
+def parity(pcb_out, workflow_text, py_version=None, kicad_out=None):
+    """List of mismatch descriptions between this machine's toolchain and CI's pins. kicad_out: `kicad-cli --version`
+    output (None: not compared); CI's KiCad is KICAD_IMAGE_TAG, and schematic PDF bytes depend on it."""
     want_pcb, want_py = workflow_pins(workflow_text)
     have_py = py_version or f"{sys.version_info[0]}.{sys.version_info[1]}"
     found = re.search(r"(\d+\.\d+\.\d+)", pcb_out or "")
@@ -37,6 +39,12 @@ def parity(pcb_out, workflow_text, py_version=None):
         problems.append(f"pcb {found.group(1) if found else 'not found'} here, CI pins {want_pcb}")
     if want_py and have_py != want_py:
         problems.append(f"python {have_py} here, CI uses {want_py}")
+    want_kicad = re.search(r"^\s*KICAD_IMAGE_TAG:\s*([\d.]+)", workflow_text or "", re.M)
+    if kicad_out is not None and want_kicad:
+        have = re.search(r"(\d+\.\d+\.\d+)", kicad_out)
+        if not have or have.group(1) != want_kicad.group(1):
+            problems.append(f"KiCad {have.group(1) if have else 'not found'} here, CI uses {want_kicad.group(1)} "
+                            "(schematic PDFs: commit CI's from the schematic-pdfs artifact)")
     return problems
 
 
@@ -64,7 +72,10 @@ def main(argv=None):
         return 0
     py = sys.executable
     pcb = subprocess.run(["pcb", "--version"], capture_output=True, text=True) if _has("pcb") else None
-    problems = parity(pcb.stdout if pcb else "", WORKFLOW.read_text() if WORKFLOW.exists() else "")
+    kc = os.environ.get("KICAD_CLI", "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli")
+    kicad = subprocess.run([kc, "--version"], capture_output=True, text=True) if Path(kc).exists() or _has(kc) else None
+    problems = parity(pcb.stdout if pcb else "", WORKFLOW.read_text() if WORKFLOW.exists() else "",
+                      kicad_out=kicad.stdout if kicad else "")
     for p in problems:
         print(f"WARNING  toolchain differs from CI: {p}")
     results = [run("tools/verify.py", [py, "tools/verify.py"]),

@@ -25,6 +25,7 @@ class Fake:
         self.calls, self.replies = [], {
             "pcb --version": (0, "pcbc 0.4.102\n"), "check_env": (0, "check_env: PASS\n"),
             "pcb build": (0, ""), "check_reports": (0, "check_reports: PASS\n"),
+            "board_label": (0, "board_label: PASS (0 boards)\n"),
             "tools/bind.py": (0, "bind: PASS (1 checked, 0 violations, 0 stale allowlist entries, 0 allowlisted findings)\n"),
             "check_sync": (0, "RESULT: IN SYNC\n"),
         }
@@ -73,10 +74,26 @@ class TestChain(unittest.TestCase):
     def test_steps_run_in_order(self):
         f = Fake()
         self.go(f)
-        keys = ("pcb --version", "check_env", "pcb build", "check_reports", "tools/bind.py", "check_sync")
+        keys = ("pcb --version", "check_env", "pcb build", "check_reports", "board_label", "tools/bind.py", "check_sync")
         order = [next(k for k in keys if k in c) for c in f.calls]
-        self.assertEqual(order, ["pcb --version", "check_env", "pcb build", "pcb build", "check_reports", "tools/bind.py",
-                                 "check_sync"])
+        self.assertEqual(order, ["pcb --version", "check_env", "pcb build", "pcb build", "check_reports", "board_label",
+                                 "tools/bind.py", "check_sync"])
+
+    def test_board_is_built_and_label_checked(self):
+        write(self.root / "boards/Bd/Bd.zen")
+        f = Fake()
+        rc, lines = self.go(f)
+        self.assertEqual(rc, 0, lines)
+        self.assertIn("pcb build -Dwarnings boards/Bd/Bd.zen", f.calls)
+        self.assertTrue(any("tools/board_label.py --check" in c for c in f.calls))
+        self.assertTrue(any("check_sync.sh benches/B1/bench.zen benches/B2/bench.zen boards/Bd/Bd.zen" in c for c in f.calls))
+        self.assertEqual(lines[0], "PASS: benches 2/2 built, boards 1/1 built, bound 1, sync IN SYNC")
+
+    def test_board_not_built_when_names_given(self):
+        write(self.root / "boards/Bd/Bd.zen")
+        f = Fake()
+        self.go(f, ["B1"])
+        self.assertFalse(any("boards/" in c for c in f.calls))
 
     def test_named_bench_only(self):
         f = Fake()

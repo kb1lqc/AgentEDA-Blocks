@@ -1,0 +1,170 @@
+"""
+FourStringSwitchMonitor: one common 28 V input feeds four identical switched strings. Each string is a SwitchString
+(TPS48000HighSideSwitch -> INA229HighSideMonitor). Schematic phase only: no layout.
+
+Open items (designer to decide before layout):
+- VIN nominal 28 V; the input tolerance is not given. The net carries the block rating 12 V to 40 V.
+- ambient default is the TPS block's lab range; the INA block's range is 0 to 70 degC. Confirm the board range.
+- Connectors J_VIN, J_GND_IN, J_OUT1..4, J_GND1..4 are PLACEHOLDERS: generic 1-pin THT headers standing in for
+  banana jacks. The part and footprint are chosen by the designer before layout. No MPN is given.
+- J_HOST is a generic 25-pin THT header standing in for the host connector. No MPN is given.
+- 3.3 V (V3V3) comes in on J_HOST; there is no regulator on this board.
+"""
+
+load("@stdlib/units.zen", "Temperature")
+load("@stdlib/interfaces.zen", "Spi")
+PinHeader = Module("@stdlib/generics/PinHeader.zen")
+SwitchString = Module("./SwitchString.zen")
+
+ambient = config(
+    Temperature,
+    default="278.15K to 313.15K",
+    help="Board ambient range. Default is the TPS block's lab range; an open item for the designer",
+)
+derate = config(float, default=1.0, help="Project derating factor in (0, 1]; shrinks abs-max limits only")
+
+# Power path and rails.
+VIN = Net("VIN", voltage="12V to 40V")  # 28 V nominal; tolerance is an open item (see docstring)
+VOUT1 = Net("VOUT1", voltage="12V to 40V")
+VOUT2 = Net("VOUT2", voltage="12V to 40V")
+VOUT3 = Net("VOUT3", voltage="12V to 40V")
+VOUT4 = Net("VOUT4", voltage="12V to 40V")
+V3V3 = Power("V3V3", voltage="3.3V 3%")
+GND = Ground("GND")
+
+# Shared SPI bus (all four strings) and per-string chip selects.
+SPI_CLK = Net("SPI_CLK", voltage="0V to 3.399V")
+SPI_MOSI = Net("SPI_MOSI", voltage="0V to 3.399V")
+SPI_MISO = Net("SPI_MISO", voltage="0V to 3.399V")
+CS1 = Net("CS1", voltage="0V to 3.399V")
+CS2 = Net("CS2", voltage="0V to 3.399V")
+CS3 = Net("CS3", voltage="0V to 3.399V")
+CS4 = Net("CS4", voltage="0V to 3.399V")
+
+# Per-string logic nets.
+EN1 = Net("EN1", voltage="0V to 3.399V")
+EN2 = Net("EN2", voltage="0V to 3.399V")
+EN3 = Net("EN3", voltage="0V to 3.399V")
+EN4 = Net("EN4", voltage="0V to 3.399V")
+FAULT_N1 = Net("FAULT_N1", voltage="0V to 3.399V")
+FAULT_N2 = Net("FAULT_N2", voltage="0V to 3.399V")
+FAULT_N3 = Net("FAULT_N3", voltage="0V to 3.399V")
+FAULT_N4 = Net("FAULT_N4", voltage="0V to 3.399V")
+PGOOD_N1 = Net("PGOOD_N1", voltage="0V to 3.399V")
+PGOOD_N2 = Net("PGOOD_N2", voltage="0V to 3.399V")
+PGOOD_N3 = Net("PGOOD_N3", voltage="0V to 3.399V")
+PGOOD_N4 = Net("PGOOD_N4", voltage="0V to 3.399V")
+ALERT_N1 = Net("ALERT_N1", voltage="0V to 3.399V")
+ALERT_N2 = Net("ALERT_N2", voltage="0V to 3.399V")
+ALERT_N3 = Net("ALERT_N3", voltage="0V to 3.399V")
+ALERT_N4 = Net("ALERT_N4", voltage="0V to 3.399V")
+
+# Four identical strings. Each Spi shares CLK/MOSI/MISO and has its own CS.
+STR1 = SwitchString(
+    name="STR1",
+    BUS_IN=VIN,
+    BUS_OUT=VOUT1,
+    V3V3=V3V3,
+    GND=GND,
+    EN=EN1,
+    FAULT_N=FAULT_N1,
+    PGOOD_N=PGOOD_N1,
+    ALERT_N=ALERT_N1,
+    SPI=Spi(CS=CS1, MOSI=SPI_MOSI, CLK=SPI_CLK, MISO=SPI_MISO),
+    ambient=ambient,
+    derate=derate,
+)
+STR2 = SwitchString(
+    name="STR2",
+    BUS_IN=VIN,
+    BUS_OUT=VOUT2,
+    V3V3=V3V3,
+    GND=GND,
+    EN=EN2,
+    FAULT_N=FAULT_N2,
+    PGOOD_N=PGOOD_N2,
+    ALERT_N=ALERT_N2,
+    SPI=Spi(CS=CS2, MOSI=SPI_MOSI, CLK=SPI_CLK, MISO=SPI_MISO),
+    ambient=ambient,
+    derate=derate,
+)
+STR3 = SwitchString(
+    name="STR3",
+    BUS_IN=VIN,
+    BUS_OUT=VOUT3,
+    V3V3=V3V3,
+    GND=GND,
+    EN=EN3,
+    FAULT_N=FAULT_N3,
+    PGOOD_N=PGOOD_N3,
+    ALERT_N=ALERT_N3,
+    SPI=Spi(CS=CS3, MOSI=SPI_MOSI, CLK=SPI_CLK, MISO=SPI_MISO),
+    ambient=ambient,
+    derate=derate,
+)
+STR4 = SwitchString(
+    name="STR4",
+    BUS_IN=VIN,
+    BUS_OUT=VOUT4,
+    V3V3=V3V3,
+    GND=GND,
+    EN=EN4,
+    FAULT_N=FAULT_N4,
+    PGOOD_N=PGOOD_N4,
+    ALERT_N=ALERT_N4,
+    SPI=Spi(CS=CS4, MOSI=SPI_MOSI, CLK=SPI_CLK, MISO=SPI_MISO),
+    ambient=ambient,
+    derate=derate,
+)
+
+# Placeholder connectors: generic 1-pin THT headers standing in for banana jacks (no part, no MPN, footprint TBD).
+J_VIN = PinHeader(name="J_VIN", pins=1, rows=1, mount="THT", P1=VIN)
+J_GND_IN = PinHeader(name="J_GND_IN", pins=1, rows=1, mount="THT", P1=GND)
+J_OUT1 = PinHeader(name="J_OUT1", pins=1, rows=1, mount="THT", P1=VOUT1)
+J_OUT2 = PinHeader(name="J_OUT2", pins=1, rows=1, mount="THT", P1=VOUT2)
+J_OUT3 = PinHeader(name="J_OUT3", pins=1, rows=1, mount="THT", P1=VOUT3)
+J_OUT4 = PinHeader(name="J_OUT4", pins=1, rows=1, mount="THT", P1=VOUT4)
+J_GND1 = PinHeader(name="J_GND1", pins=1, rows=1, mount="THT", P1=GND)
+J_GND2 = PinHeader(name="J_GND2", pins=1, rows=1, mount="THT", P1=GND)
+J_GND3 = PinHeader(name="J_GND3", pins=1, rows=1, mount="THT", P1=GND)
+J_GND4 = PinHeader(name="J_GND4", pins=1, rows=1, mount="THT", P1=GND)
+
+# Host header (placeholder, generic 25-pin THT header, no MPN). 3.3 V and GND come in here; no regulator on board.
+J_HOST = PinHeader(
+    name="J_HOST",
+    pins=25,
+    rows=1,
+    mount="THT",
+    P1=V3V3,
+    P2=GND,
+    P3=SPI_CLK,
+    P4=SPI_MOSI,
+    P5=SPI_MISO,
+    P6=CS1,
+    P7=CS2,
+    P8=CS3,
+    P9=CS4,
+    P10=EN1,
+    P11=EN2,
+    P12=EN3,
+    P13=EN4,
+    P14=FAULT_N1,
+    P15=FAULT_N2,
+    P16=FAULT_N3,
+    P17=FAULT_N4,
+    P18=PGOOD_N1,
+    P19=PGOOD_N2,
+    P20=PGOOD_N3,
+    P21=PGOOD_N4,
+    P22=ALERT_N1,
+    P23=ALERT_N2,
+    P24=ALERT_N3,
+    P25=ALERT_N4,
+)
+
+Board(
+    name="FourStringSwitchMonitor",
+    path="eda",
+    layers=4,
+    schematic=True,
+)

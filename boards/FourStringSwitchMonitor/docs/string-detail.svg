@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1030 540" width="1030" height="540">
+<rect width="1030" height="540" fill="#ffffff"/>
+<defs>
+<marker id="a_power" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#111111"/></marker>
+<marker id="a_signal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3a7d1e"/></marker>
+<marker id="a_internal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#444444"/></marker>
+</defs>
+<text x="515.0" y="34" text-anchor="middle" fill="#1a1aa6" style="font-family:Helvetica,Arial,sans-serif;font-size:24px;font-weight:700;font-style:normal">SwitchString: one of four strings</text>
+<text x="515.0" y="60" text-anchor="middle" fill="#555555" style="font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:400;font-style:italic">Switch block feeds monitor block. Power path left to right; green is the 3.3 V logic to the host.</text>
+<rect x="190" y="104" width="350" height="300" rx="8" fill="none" stroke="#888" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="200" y="121" text-anchor="start" fill="#666" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">Switch: TPS48000HighSideSwitch</text>
+<rect x="610" y="104" width="230" height="300" rx="8" fill="none" stroke="#888" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="620" y="121" text-anchor="start" fill="#666" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">Monitor: INA229HighSideMonitor</text>
+<polyline points="140,178.0 200,178.0" fill="none" stroke="#111111" stroke-width="5"/>
+<polyline points="350,178.0 420,178.0" fill="none" stroke="#111111" stroke-width="5"/>
+<polyline points="520,178.0 650,178.0" fill="none" stroke="#111111" stroke-width="5"/>
+<text x="585.0" y="169.0" text-anchor="middle" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">BUS_MID</text>
+<polyline points="780,178.0 870,178.0" fill="none" stroke="#111111" stroke-width="5"/>
+<polyline points="470,206 470,310" fill="none" stroke="#444444" stroke-width="2" marker-end="url(#a_internal)"/>
+<text x="478" y="262.0" text-anchor="start" fill="#444444" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">sense</text>
+<polyline points="275,310 275,206" fill="none" stroke="#444444" stroke-width="2" marker-end="url(#a_internal)"/>
+<text x="283" y="262.0" text-anchor="start" fill="#444444" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">gate drive</text>
+<polyline points="715,206 715,310" fill="none" stroke="#444444" stroke-width="2" marker-end="url(#a_internal)"/>
+<text x="723" y="262.0" text-anchor="start" fill="#444444" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">Vsense</text>
+<polyline points="935.0,206 935.0,345.0 800,345.0" fill="none" stroke="#444444" stroke-width="2" marker-end="url(#a_internal)"/>
+<text x="867.5" y="337.0" text-anchor="middle" fill="#444444" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">VBUS sense</text>
+<polyline points="250,460 250,380" fill="none" stroke="#3a7d1e" stroke-width="2" marker-end="url(#a_signal)"/>
+<text x="258" y="424.0" text-anchor="start" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">EN</text>
+<polyline points="450,380 450,460" fill="none" stroke="#3a7d1e" stroke-width="2" marker-end="url(#a_signal)"/>
+<text x="458" y="424.0" text-anchor="start" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">FAULT_N, PGOOD_N</text>
+<polyline points="670,460 670,380" fill="none" stroke="#3a7d1e" stroke-width="2" marker-end="url(#a_signal)" marker-start="url(#a_signal)"/>
+<text x="678" y="424.0" text-anchor="start" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">SPI, CS</text>
+<polyline points="770,380 770,460" fill="none" stroke="#3a7d1e" stroke-width="2" marker-end="url(#a_signal)"/>
+<text x="778" y="424.0" text-anchor="start" fill="#3a7d1e" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;font-style:normal">ALERT_N</text>
+<rect x="30" y="150" width="110" height="56" fill="#d9d9d9" stroke="#444444" stroke-width="2"/>
+<text x="85.0" y="174.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Input</text>
+<text x="85.0" y="192.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">BUS_IN</text>
+<text x="85.0" y="140" text-anchor="middle" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;font-style:normal">VIN</text>
+<rect x="200" y="150" width="150" height="56" fill="#f5a623" stroke="#8a5a00" stroke-width="2"/>
+<text x="275.0" y="174.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Power FET</text>
+<text x="275.0" y="192.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">soft-start turn-on</text>
+<rect x="420" y="150" width="100" height="56" fill="#f5a623" stroke="#8a5a00" stroke-width="2"/>
+<text x="470.0" y="174.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Shunt</text>
+<text x="470.0" y="192.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">4 mΩ</text>
+<rect x="200" y="310" width="300" height="70" fill="#f5a623" stroke="#8a5a00" stroke-width="2"/>
+<text x="350.0" y="332.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Protection</text>
+<text x="350.0" y="350.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">UVLO, OV,</text>
+<text x="350.0" y="368.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">short-circuit latch-off</text>
+<rect x="650" y="150" width="130" height="56" fill="#b4c7e7" stroke="#2f4a8a" stroke-width="2"/>
+<text x="715.0" y="174.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Shunt</text>
+<text x="715.0" y="192.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">10 mΩ, Kelvin</text>
+<rect x="630" y="310" width="170" height="70" fill="#b4c7e7" stroke="#2f4a8a" stroke-width="2"/>
+<text x="715.0" y="332.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">INA229</text>
+<text x="715.0" y="350.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">current, bus voltage,</text>
+<text x="715.0" y="368.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">power, energy</text>
+<rect x="870" y="150" width="130" height="56" fill="#d9d9d9" stroke="#444444" stroke-width="2"/>
+<text x="935.0" y="174.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Output</text>
+<text x="935.0" y="192.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">BUS_OUT, up to 6 A</text>
+<text x="935.0" y="140" text-anchor="middle" fill="#b22222" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;font-style:normal">VOUTn</text>
+<rect x="200" y="460" width="620" height="56" fill="#a9d18e" stroke="#3a6b1f" stroke-width="2"/>
+<text x="510.0" y="484.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;font-style:normal">Host</text>
+<text x="510.0" y="502.0" text-anchor="middle" fill="#111111" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:400;font-style:normal">3.3 V logic, SPI master</text>
+</svg>

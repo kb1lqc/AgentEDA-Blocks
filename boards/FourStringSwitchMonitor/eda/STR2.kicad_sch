@@ -1,0 +1,1324 @@
+(kicad_sch
+	(version 20260306)
+	(generator "diode")
+	(generator_version "0.4.110")
+	(uuid "8fc6e111-ca2d-5af7-8228-5fc56fd50344")
+	(paper "USLedger")
+	(title_block
+		(title "STR2")
+		(date "2026-12-02")
+		(rev "A")
+		(company "Bryce Salmi Consulting")
+		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 16ca3c5: boards/FourStringSwitchMonitor")
+		(comment 2 "One switched, monitored string: switch, then monitor")
+		(comment 3 "Author: Bryce Salmi")
+	)
+	(lib_symbols
+		(symbol "GND"
+			(power global)
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "#PWR"
+				(at 0 -6.35 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "GND"
+				(at 0 -3.81 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "global power"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "GND_0_1"
+				(polyline
+					(pts
+						(xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "GND_1_1"
+				(pin power_in line
+					(at 0 0 270)
+					(length 0)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "VCC"
+			(power global)
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "#PWR"
+				(at 0 -3.81 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "VCC"
+				(at 0 3.556 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Power symbol creates a global label with name \"VCC\""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "global power"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "VCC_0_1"
+				(polyline
+					(pts
+						(xy -0.762 1.27) (xy 0 2.54)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 0 2.54) (xy 0.762 1.27)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 0 0) (xy 0 2.54)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "VCC_1_1"
+				(pin power_in line
+					(at 0 0 90)
+					(length 0)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+	)
+	(rectangle
+		(start 157.48 66.04)
+		(end 223.52 183.64)
+		(stroke
+			(width 0.1524)
+			(type dash)
+		)
+		(fill
+			(type none)
+		)
+		(uuid "790f2e66-97b0-50e5-949b-59f9f570990c")
+	)
+	(rectangle
+		(start 55.88 42.51)
+		(end 121.92 60.96)
+		(stroke
+			(width 0.1524)
+			(type dash)
+		)
+		(fill
+			(type none)
+		)
+		(uuid "8b6fc74b-d409-5ce1-9709-6aaeab20e6d9")
+	)
+	(rectangle
+		(start 55.88 66.04)
+		(end 121.92 164.34)
+		(stroke
+			(width 0.1524)
+			(type dash)
+		)
+		(fill
+			(type none)
+		)
+		(uuid "a9519811-caa6-5c5d-8722-d5d24b4e9da8")
+	)
+	(text "DESIGN VALUES (TA 5-40 C, bench instance) - bench\nreport, not a per-instance run\nRating 12-40 V, 6 A, 200 uF load (bench 12 V)\nSCP trip 6.78-14.31 A (ESTIMATE), min +13.0 % over 6\nA\ntSC 70.7-132.9 us, latch-off\nUVLO on 8.24-10.53 V, off 7.65-9.74 V (min bus 10.8\nV)\nOV trip 13.20-16.49 V, reset 12.16-15.35 V\nInrush 1.43-2.74 A into 200 uF\nTurn-on delay 4.7-64.3 ms\nWorst Q1 Tj 116.7 C (100 A fault, ESTIMATE)\nFAIL (open items): no TVS turn-off >= 100 V vs 100 V\nabs max; gate-good overlap 0.24 V"
+		(exclude_from_sim no)
+		(at 57.15 133.38 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "24cb87ae-a4a8-5275-9859-8354e4032383")
+	)
+	(text "INA229HighSideMonitor"
+		(exclude_from_sim no)
+		(at 158.75 67.31 0)
+		(effects
+			(font
+				(size 1.524 1.524)
+				(bold yes)
+			)
+			(justify left top)
+		)
+		(uuid "445840a4-1cd2-50f0-8a6a-fae0ae1ba710")
+	)
+	(text "DESIGN VALUES (TA 0-70 C, bench instance) - bench\nreport, not a per-instance run\nBus 12-40 V DC, 6 A FS bidirectional\nRshunt 10 mohm +/-0.5 % (WSK2512R0100DEA), Kelvin\n6 A FS: Vshunt 60.5 mV max of 163.84 mV (ADCRANGE\n0)\nI error +/-0.375 % cal, +/-6.444 % uncal at 6 A (BOL\nworst case)\nRequirement +/-1 % at 6 A, 1-point cal (ref +/-0.1\n%): PASS\nScaling 11.44 uA/count (100 A/V of Vshunt),\nSHUNT_CAL 1500\nShunt 0.36 W max of 1.0 W, element ~106 C (estimate)\nVBUS error +/-59.6 mV at 40 V, +/-20.4 mV at 12 V;\nLSB 195.3 uV\nV3V3 3.3 V +/-3 %, shared with host"
+		(exclude_from_sim no)
+		(at 158.75 148.62 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "4d1f2f03-80fc-527f-83fa-b7207c6c0b33")
+	)
+	(text "Signal roles: EN active high; FAULT_N, PGOOD_N and\nALERT_N open drain, active low; SPI CS active low;\npull-ups are on the blocks.\nAll strings are identical; each carries its own CS, EN,\nFAULT_N, PGOOD_N and ALERT_N; SPI CLK, MOSI and\nMISO are shared."
+		(exclude_from_sim no)
+		(at 57.15 47.51 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "7281a2f8-0179-5ce8-9a49-6ff88b83bbfe")
+	)
+	(text "NOTES"
+		(exclude_from_sim no)
+		(at 57.15 43.78 0)
+		(effects
+			(font
+				(size 1.524 1.524)
+				(bold yes)
+			)
+			(justify left top)
+		)
+		(uuid "bd4c64ad-93bf-51dd-8e19-22c61cfd449c")
+	)
+	(text "OPEN ITEM (issue 37): this ladder is the 12 V bench\ninstance; its OV trip is the range above, and the 28 V\ninput is above it. The ladder must be set for this\nboard's input range."
+		(exclude_from_sim no)
+		(at 55.88 166.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "c2551e45-1ace-58b5-aab9-b39ac48dc8ce")
+	)
+	(text "TPS48000HighSideSwitch"
+		(exclude_from_sim no)
+		(at 57.15 67.31 0)
+		(effects
+			(font
+				(size 1.524 1.524)
+				(bold yes)
+			)
+			(justify left top)
+		)
+		(uuid "e0d1ae4b-1191-50e0-b534-35fd386e1ea8")
+	)
+	(wire
+		(pts
+			(xy 190.5 134.62) (xy 190.5 142.24)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "07386972-0ac8-5db5-bbd2-b46d77d0e7e8")
+	)
+	(wire
+		(pts
+			(xy 137.16 189.23) (xy 241.3 189.23)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "07763eb7-fddd-54f9-a03e-3ecd8a444637")
+	)
+	(wire
+		(pts
+			(xy 127 99.06) (xy 127 199.39)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "08690c1c-e138-5246-910a-220ccd8dce15")
+	)
+	(wire
+		(pts
+			(xy 88.9 119.38) (xy 88.9 127)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "14251812-bd81-52f0-8174-1ec8cefccbb7")
+	)
+	(wire
+		(pts
+			(xy 215.9 99.06) (xy 241.3 99.06)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "33c13cf3-a947-5170-8d1d-5e56ef4c40e3")
+	)
+	(wire
+		(pts
+			(xy 137.16 109.22) (xy 137.16 189.23)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "36cff65f-30e1-5c8e-a417-2bd0d53b0743")
+	)
+	(wire
+		(pts
+			(xy 215.9 88.9) (xy 241.3 88.9)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4223ac5e-45b5-550c-b805-f4a0f5d26fd9")
+	)
+	(wire
+		(pts
+			(xy 132.08 194.31) (xy 241.3 194.31)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5e0d97f5-7e72-5fd8-a634-045470d6f27b")
+	)
+	(wire
+		(pts
+			(xy 114.3 99.06) (xy 127 99.06)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "610d1a96-2f28-56c9-bcb5-1ae7081772c8")
+	)
+	(wire
+		(pts
+			(xy 43.18 88.9) (xy 63.5 88.9)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "684d5aad-ae51-58ae-a660-3aebd16e4ed5")
+	)
+	(wire
+		(pts
+			(xy 203.2 63.5) (xy 203.2 76.2)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6b502aac-701d-59b0-a749-af879dd1b65d")
+	)
+	(wire
+		(pts
+			(xy 215.9 114.3) (xy 241.3 114.3)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6b6ace96-7250-5282-a0d4-d6dffbb350aa")
+	)
+	(wire
+		(pts
+			(xy 215.9 119.38) (xy 241.3 119.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7022a5da-2833-5685-a3d2-5dbe30e86c4f")
+	)
+	(wire
+		(pts
+			(xy 215.9 109.22) (xy 241.3 109.22)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "78d9fb59-409a-5753-930f-99b31deaf865")
+	)
+	(wire
+		(pts
+			(xy 50.8 104.14) (xy 63.5 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7bde3106-1833-5b38-9bfb-46eb646c9fde")
+	)
+	(wire
+		(pts
+			(xy 114.3 109.22) (xy 137.16 109.22)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8f81270e-e0a6-5c21-aeb9-81c62b5c8f19")
+	)
+	(wire
+		(pts
+			(xy 215.9 124.46) (xy 241.3 124.46)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "aed8056e-36c6-5154-bfe3-7e4ee22d09af")
+	)
+	(wire
+		(pts
+			(xy 114.3 104.14) (xy 132.08 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bd2d40c0-9348-588c-8701-f2e0a1241d73")
+	)
+	(wire
+		(pts
+			(xy 132.08 104.14) (xy 132.08 194.31)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d997c6ce-bc25-5393-94e6-eec9d88b7e67")
+	)
+	(wire
+		(pts
+			(xy 114.3 88.9) (xy 165.1 88.9)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "efea7051-9090-51e7-9894-d7f3b952e97a")
+	)
+	(wire
+		(pts
+			(xy 127 199.39) (xy 241.3 199.39)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f0292341-2033-53aa-bc71-2842848c5225")
+	)
+	(label "STR2.BUS_MID"
+		(at 154.94 88.9 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "a5003490-ccb4-552f-92fa-e2c1d8aa76a7")
+	)
+	(hierarchical_label "BUS_IN"
+		(shape bidirectional)
+		(at 43.18 88.9 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "015ad855-e0bc-5264-afd1-07077eb01ab1")
+	)
+	(hierarchical_label "ALERT_N"
+		(shape bidirectional)
+		(at 241.3 99.06 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "35e2d892-c163-58e1-8365-913fbf58526b")
+	)
+	(hierarchical_label "PGOOD_N"
+		(shape bidirectional)
+		(at 241.3 194.31 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "3f7bd38c-2b45-51d1-9f88-00223f326c35")
+	)
+	(hierarchical_label "SPI.MISO"
+		(shape bidirectional)
+		(at 241.3 124.46 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "43e7a480-4b13-56ea-97ac-f3fbd61321bf")
+	)
+	(hierarchical_label "BUS_OUT"
+		(shape bidirectional)
+		(at 241.3 88.9 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "637c73cd-dc3b-5538-8ac9-64dab8c76615")
+	)
+	(hierarchical_label "SPI.CS"
+		(shape bidirectional)
+		(at 241.3 109.22 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "a1ef8d6a-1b0d-5b48-80f7-5d5d99fd1ce1")
+	)
+	(hierarchical_label "EN"
+		(shape bidirectional)
+		(at 241.3 189.23 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "c80fea41-2a95-59cb-87c7-c15d99b009ad")
+	)
+	(hierarchical_label "FAULT_N"
+		(shape bidirectional)
+		(at 241.3 199.39 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d7c58530-38f9-5f8d-a3ca-dad74811b8f1")
+	)
+	(hierarchical_label "SPI.MOSI"
+		(shape bidirectional)
+		(at 241.3 119.38 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e215d10e-a774-5842-9939-bfe2d2fc66f0")
+	)
+	(hierarchical_label "SPI.CLK"
+		(shape bidirectional)
+		(at 241.3 114.3 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e479b827-e427-5cfc-b9ae-c0e4deb13746")
+	)
+	(symbol
+		(lib_id "VCC")
+		(at 50.8 104.14 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "48379bc0-1943-5c08-bc7c-3e46deafd09a")
+		(property "Reference" "#PWR48379bc019435c08bc7c3e46deafd09a"
+			(at 50.8 104.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "V3V3"
+			(at 50.8 100.33 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 50.8 104.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 50.8 104.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"VCC\""
+			(at 50.8 104.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "global power"
+			(at 50.8 104.14 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "a6bd3283-c4c3-5095-944f-3235baff55b5")
+		)
+		(instances
+			(project "FourStringSwitchMonitor"
+				(path "/513d9cc1-d27a-514d-a37c-2f1ca04dddfa/3f0fded4-78df-5d5a-8a4d-83ef5b46419f"
+					(reference "#PWR48379bc019435c08bc7c3e46deafd09a")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "GND")
+		(at 88.9 127 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "559df9c9-889c-5445-99b1-99c942a21b21")
+		(property "Reference" "#PWR559df9c9889c544599b199c942a21b21"
+			(at 88.9 127 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 88.9 130.81 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 88.9 127 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 88.9 127 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 88.9 127 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "global power"
+			(at 88.9 127 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "eb532841-5807-5a93-8bab-cc9c4bd07b4d")
+		)
+		(instances
+			(project "FourStringSwitchMonitor"
+				(path "/513d9cc1-d27a-514d-a37c-2f1ca04dddfa/3f0fded4-78df-5d5a-8a4d-83ef5b46419f"
+					(reference "#PWR559df9c9889c544599b199c942a21b21")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "GND")
+		(at 190.5 142.24 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "a4c60d7e-74ed-562e-93f2-56e31b28537f")
+		(property "Reference" "#PWRa4c60d7e74ed562e93f256e31b28537f"
+			(at 190.5 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 190.5 146.05 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 190.5 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 190.5 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 190.5 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "global power"
+			(at 190.5 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "9e17183c-6db0-5481-b1ee-562a39e82e57")
+		)
+		(instances
+			(project "FourStringSwitchMonitor"
+				(path "/513d9cc1-d27a-514d-a37c-2f1ca04dddfa/3f0fded4-78df-5d5a-8a4d-83ef5b46419f"
+					(reference "#PWRa4c60d7e74ed562e93f256e31b28537f")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "VCC")
+		(at 203.2 63.5 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "e90ff230-c055-5da5-ae45-1169e549b0df")
+		(property "Reference" "#PWRe90ff230c0555da5ae451169e549b0df"
+			(at 203.2 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "V3V3"
+			(at 203.2 59.69 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 203.2 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 203.2 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"VCC\""
+			(at 203.2 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "global power"
+			(at 203.2 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "352cdcf3-c939-55dd-8425-7699191f6980")
+		)
+		(instances
+			(project "FourStringSwitchMonitor"
+				(path "/513d9cc1-d27a-514d-a37c-2f1ca04dddfa/3f0fded4-78df-5d5a-8a4d-83ef5b46419f"
+					(reference "#PWRe90ff230c0555da5ae451169e549b0df")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(sheet
+		(at 63.5 76.2)
+		(size 50.8 43.18)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "1b709ac9-cde4-5808-8734-0f2fbd87ee25")
+		(property "Sheetname" "TPS"
+			(at 63.5 74.3 0)
+			(show_name no)
+			(do_not_autoplace yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "STR2.TPS.kicad_sch"
+			(at 63.5 121.28 0)
+			(show_name no)
+			(do_not_autoplace yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "EN" bidirectional
+			(at 114.3 109.22 0)
+			(uuid "2ac1e68a-a1ef-516a-9459-d114a79b19d2")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "FAULT_N" bidirectional
+			(at 114.3 99.06 0)
+			(uuid "97d3350c-d62a-558f-8849-5efab3b10fe7")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "GND" bidirectional
+			(at 88.9 119.38 270)
+			(uuid "c6418bfd-6967-59ce-92b3-9badbe0f9974")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "PGOOD_N" bidirectional
+			(at 114.3 104.14 0)
+			(uuid "9e04a1f8-3f44-5350-ad25-eb3e207c4041")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "BUS_OUT" bidirectional
+			(at 114.3 88.9 0)
+			(uuid "68d3d2fe-669c-525a-a616-fad20abeba30")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "V3V3" bidirectional
+			(at 63.5 104.14 180)
+			(uuid "34daf61d-c141-5220-9d5d-bd5ee0be7936")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "BUS_IN" bidirectional
+			(at 63.5 88.9 180)
+			(uuid "e7356901-50a4-51b6-bdc6-8a54190149b7")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "FourStringSwitchMonitor"
+				(path "/513d9cc1-d27a-514d-a37c-2f1ca04dddfa/3f0fded4-78df-5d5a-8a4d-83ef5b46419f"
+					(page "13")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 165.1 76.2)
+		(size 50.8 58.42)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8b6f8a97-536f-5fce-8c9f-2725e17d1beb")
+		(property "Sheetname" "INA"
+			(at 165.1 74.3 0)
+			(show_name no)
+			(do_not_autoplace yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "STR2.INA.kicad_sch"
+			(at 165.1 136.52 0)
+			(show_name no)
+			(do_not_autoplace yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "ALERT_N" bidirectional
+			(at 215.9 99.06 0)
+			(uuid "7eb371eb-cc8f-55a1-9d4d-ce4c91c8518d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "SPI.CS" bidirectional
+			(at 215.9 109.22 0)
+			(uuid "783528a8-1ea7-53ef-a9d8-c84133312e05")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "GND" bidirectional
+			(at 190.5 134.62 270)
+			(uuid "3a77ac42-96e6-58ae-8361-65048b1b1f47")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "SPI.CLK" bidirectional
+			(at 215.9 114.3 0)
+			(uuid "f644806f-26ba-5c46-a1d1-27e640aed12b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "SPI.MISO" bidirectional
+			(at 215.9 124.46 0)
+			(uuid "46aeef77-2d26-50fd-b71f-920283b6bff4")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "SPI.MOSI" bidirectional
+			(at 215.9 119.38 0)
+			(uuid "2723996f-3d1d-5b1d-80da-a036b9295eef")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "BUS_IN" bidirectional
+			(at 165.1 88.9 180)
+			(uuid "31561d9b-f24b-5a60-8d32-79b9a14d1edd")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "V3V3" bidirectional
+			(at 203.2 76.2 90)
+			(uuid "6a4150fa-c0d9-5b44-9e2f-131ab018b64a")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "BUS_OUT" bidirectional
+			(at 215.9 88.9 0)
+			(uuid "7cd5cb09-6012-5aa2-89ee-94731a66f7ab")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "FourStringSwitchMonitor"
+				(path "/513d9cc1-d27a-514d-a37c-2f1ca04dddfa/3f0fded4-78df-5d5a-8a4d-83ef5b46419f"
+					(page "12")
+				)
+			)
+		)
+	)
+)

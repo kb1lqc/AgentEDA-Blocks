@@ -195,8 +195,10 @@ Then rerun the analysis with your own values, from a checkout at the same versio
 `python3 blocks/<Block>/analysis.py --params <your.json> --out <your docs folder> --instance <NAME>`.
 To copy the reference schematic onto your board, use `tools/schematic/stamp_block.py` (`docs/spec/blocks.md`,
 "Schematic reuse"). No tool yet runs every instance at once or adds up results that span blocks: until it exists, a
-bench number reused at a different operating point is an open item. A worked board made of blocks,
-`FourStringSwitchMonitor`, is in [PR #38](https://github.com/kb1lqc/AgentEDA-Blocks/pull/38); see
+bench number reused at a different operating point is an open item.
+A board in `boards/` gets a computed label (`boards/<B>/docs/label.md`, `docs/spec/blocks.md` "Board label"):
+DRAFT until its blocks, parts and board analysis allow more. A worked board made of blocks is
+[`boards/FourStringSwitchMonitor`](boards/FourStringSwitchMonitor); see
 [AgentEDA, example 5](https://github.com/kb1lqc/AgentEDA#5-a-larger-circuit-made-of-blocks-a-board).
 
 ## What's where
