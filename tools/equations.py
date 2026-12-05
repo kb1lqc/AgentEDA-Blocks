@@ -7,7 +7,9 @@ Usage (repo root; `--root R` and `--zl DIR` go before the command):
   python3 tools/equations.py index [--out FILE]          write docs/EQUATIONS.md (generated, never hand-edited)
   python3 tools/equations.py page [<Block> ...] --out-dir DIR   review page DIR/<Block>.html + .md (writes only those)
   python3 tools/equations.py review [<Block>] [--dry-run] [--no-browser]   local page with tick boxes and one button: stamp branch, verify, PR (a PERSON runs it)
-  python3 tools/equations.py stamp [--who LOGIN] <id | prefix:fn> ...   a PERSON writes `verified` (never an agent)
+  python3 tools/equations.py stamp [--who LOGIN] [--approved-in-claude-code] <id | prefix:fn> ...   a PERSON writes
+                                                         `verified` (never an agent on its own; in Claude Code only through
+                                                         the exact command the person approves at the permission prompt)
   python3 tools/equations.py inline [<Block>] [--update]  inline-arithmetic count vs blocks/<Block>/inline-baseline.toml; lists the first 20 lines
   python3 tools/equations.py new-block <Block>           scaffold blocks/<Block>/{equations.py,equations.toml,worked.toml,inline-baseline.toml}
   python3 tools/equations.py new <id> [--home topic:<name>|block:<Block>]   TODO record for a function already written (needs a library release)
@@ -1318,10 +1320,30 @@ def github_login():
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 
+MARK = "# stamped via Claude Code, approved by the person at its permission prompt"  # the library's row-stamp text
+
+
+def mark_stamp(toml_path, line):
+    """Append MARK to the `verified = "<line>"` line just written (the value, and so every parser of it, is unchanged)."""
+    toml_path = Path(toml_path)
+    target = f'verified = "{line}"'
+    lines = toml_path.read_text(encoding="utf-8").split("\n")
+    hits = [i for i, x in enumerate(lines) if x.strip() == target]
+    if len(hits) != 1:
+        raise SystemExit(f"FAIL {toml_path.name}: could not mark the stamp {line!r}")
+    lines[hits[0]] = lines[hits[0]].rstrip() + "  " + MARK
+    toml_path.write_text("\n".join(lines), encoding="utf-8")
+
+
 def cmd_stamp(a):
-    if os.environ.get("CLAUDECODE"):
-        print("refused: running inside Claude Code (CLAUDECODE is set); a person must run the stamp in their own shell")
+    """A person's stamp. Under CLAUDECODE (an agent's shell) only with --approved-in-claude-code: the person approved
+    this exact command at Claude Code's permission prompt, and each stamp line then carries MARK."""
+    via = bool(os.environ.get("CLAUDECODE"))
+    if via and not a.approved_in_claude_code:
+        print("refused: running inside Claude Code (CLAUDECODE is set); a person runs the stamp in their own shell, or "
+              "approves the exact command with --approved-in-claude-code at Claude Code's permission prompt")
         return 1
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}  # the agent case is settled above
     repo = Repo(a.root, a.zl)
     if not repo.eqlib:
         print("FAIL " + "; ".join(f.message for f in repo.findings))
@@ -1340,7 +1362,7 @@ def cmd_stamp(a):
         elif repo.home[eq.id][0] == "library":
             problems.append(f"{ref}: a library equation; stamp it in the library repo")
         else:
-            why = repo.eqlib.stamp_refusal(eq, who)
+            why = repo.eqlib.stamp_refusal(eq, who, env=env)
             lint = getattr(repo.eqlib, "lint_equation", None)
             if not why and lint and lint(eq, by_id=repo.by_id):
                 why = f"{eq.id} has lint findings; run `lint {eq.id}` and fix them first"
@@ -1353,8 +1375,11 @@ def cmd_stamp(a):
             print("  " + p)
         return 1
     for eq in chosen:
-        repo.eqlib.write_stamp(eq.toml, eq.fn, repo.eqlib.stamp_line(eq, who, day))
-    print(f"stamped {len(chosen)}: " + ", ".join(e.id for e in chosen))
+        line = repo.eqlib.stamp_line(eq, who, day)
+        repo.eqlib.write_stamp(eq.toml, eq.fn, line)
+        if via:
+            mark_stamp(eq.toml, line)
+    print(f"stamped {len(chosen)}" + (" (approved in Claude Code)" if via else "") + ": " + ", ".join(e.id for e in chosen))
     return 0
 
 
@@ -1394,6 +1419,8 @@ def main(argv=None):
     s.add_argument("--no-browser", action="store_true", help="print the page URL instead of opening a browser")
     s = sub.add_parser("stamp")
     s.add_argument("--who")
+    s.add_argument("--approved-in-claude-code", action="store_true",
+                   help="inside Claude Code only: set by the command the person approved at the permission prompt")
     s.add_argument("refs", nargs="+")
     s = sub.add_parser("inline")
     s.add_argument("block", nargs="?")

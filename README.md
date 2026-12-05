@@ -15,7 +15,8 @@ Everything happens inside Claude Code. In a Claude Code session:
 /plugin install agenteda@agenteda
 ```
 
-Then open this repo in Claude Code and say **"set me up"**. The agent checks your machine and fetches what is missing.
+Then, in Claude Code opened in an empty folder, say **"set me up"**. The agent clones this repo and the library,
+installs the tools they need, and asks before anything that needs your password.
 
 To update later:
 
@@ -32,6 +33,8 @@ To update later:
 | "What must I check before TPS48000HighSideSwitch is reviewed?" | The list, one item at a time |
 | "I changed the divider; rerun and check." | Reruns the analysis and every check |
 | "Get it ready to push." | Runs what CI will run, then opens the pull request |
+| "Review the INA229 formulas." | One formula card at a time; reply `ok`, then "stamp the ok formulas" |
+| `/agenteda:release blocks` | The release plan, then the release after you approve it |
 | "Put an INA229 monitor on my board." | Adds the block and reruns its analysis with your values |
 | "New block: \<your brief\>." | Writes the spec for you to approve, then builds and draws it |
 
@@ -55,7 +58,7 @@ A board built from blocks: [`boards/FourStringSwitchMonitor`](boards/FourStringS
 ## More
 
 - Worked examples: [AgentEDA, "Examples"](https://github.com/kb1lqc/AgentEDA#examples-all-in-claude-code).
-- How stamps and labels work, and every command for working without Claude Code: [docs/manual.md](docs/manual.md).
-- Adding a block step by step: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Submitting a block, and who checks what: [CONTRIBUTING.md](CONTRIBUTING.md).
+- What the agent and CI run underneath: [docs/reference.md](docs/reference.md).
 - Parts come from [AgentEDA-Parts](https://github.com/kb1lqc/AgentEDA-Parts); circuits are written in
   [Zener](https://docs.pcb.new).
