@@ -39,7 +39,7 @@ when every machine check passes, REVIEWED when every row and formula it uses has
 ### Reviewing datasheet numbers
 In Claude Code, from a working clone of the library on a branch: "show the rows INA229HighSideMonitor reads" shows one
 row and its datasheet crop at a time; you reply `ok` or what is wrong, then approve one stamp command
-([AgentEDA, example 3](https://github.com/kb1lqc/AgentEDA#3-verify-a-part-parameter-stamp-a-row)). Without Claude Code:
+([AgentEDA, example 3](https://github.com/kb1lqc/AgentEDA/blob/main/docs/examples.md#3-verify-a-part-parameter-stamp-a-row)). Without Claude Code:
 
 1. See which numbers a block uses that nobody has checked: `python3 tools/review_packet.py <Block> --out-dir <folder>`.
 2. In the library repo, run `python3 tools/review.py --block <Block> --blocks-repo <this repo>`. It opens a page with each
@@ -93,7 +93,7 @@ python3 --version        # must say 3.12
 
 No `uv`? `python3.12 -m venv .venv && .venv/bin/pip install matplotlib` works if 3.12 is already installed.
 
-With Claude Code, add the plugin once (see [AgentEDA](https://github.com/kb1lqc/AgentEDA#start)); this repo's
+With Claude Code, add the plugin once (see [AgentEDA](https://github.com/kb1lqc/AgentEDA#quick-start)); this repo's
 `.claude/settings.json` already declares it.
 
 Activate the venv in every terminal you use for these tools (`source .venv/bin/activate`), and check `python3 --version`
@@ -142,7 +142,7 @@ bench number reused at a different operating point is an open item.
 A board in `boards/` gets a computed label (`boards/<B>/docs/label.md`, `docs/spec/blocks.md` "Board label"):
 DRAFT until its blocks, parts and board analysis allow more. A worked board made of blocks is
 [`boards/FourStringSwitchMonitor`](../boards/FourStringSwitchMonitor); see
-[AgentEDA, example 5](https://github.com/kb1lqc/AgentEDA#5-a-larger-circuit-made-of-blocks-a-board).
+[AgentEDA, example 5](https://github.com/kb1lqc/AgentEDA/blob/main/docs/examples.md#5-a-larger-circuit-made-of-blocks-a-board).
 
 ## Submitting a block by hand
 
