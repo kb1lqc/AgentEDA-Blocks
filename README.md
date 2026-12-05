@@ -33,7 +33,12 @@ To update later:
 | "I changed the divider; rerun and check." | Reruns the analysis and every check |
 | "Get it ready to push." | Runs what CI will run, then opens the pull request |
 | "Put an INA229 monitor on my board." | Adds the block and reruns its analysis with your values |
-| "New block: \<what it must do and its limits\>." | Writes the spec first, then asks you one decision at a time |
+| "New block: \<your brief\>." | Writes the spec for you to approve, then builds and draws it |
+
+A clear schematic starts with a clear brief: range, limits, load and fault behaviour, what to leave out, and the sheet's
+layout. See [what to put in it](https://github.com/kb1lqc/AgentEDA#4-create-a-reusable-block-the-ina229-path), with
+the TPS48000 brief as the model. New parts: drop the datasheet PDF into the prompt, or paste its URL, and say "add this
+part".
 
 The agent asks you only for real decisions (scope, topology, parts, a margin below target) and for checks only a
 person may do. It never stamps, merges or releases.
