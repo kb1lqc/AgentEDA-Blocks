@@ -1,7 +1,7 @@
 (fp_lib_table
   (version 7)
-  (lib (name "kb1lqc_AgentEDA-Parts_components_Murata_GCM188@0.7.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM188/0.7.0") (options "") (descr ""))
-  (lib (name "kb1lqc_AgentEDA-Parts_components_Panasonic_ERJ-3EKF@0.8.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Panasonic/ERJ-3EKF/0.8.0") (options "") (descr ""))
-  (lib (name "kb1lqc_AgentEDA-Parts_components_TexasInstruments_INA229AIDGS@0.7.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/INA229AIDGS/0.7.0") (options "") (descr ""))
-  (lib (name "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.8.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512/0.8.0") (options "") (descr ""))
+  (lib (name "kb1lqc_AgentEDA-Parts_components_Murata_GCM188@0.8.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM188/0.8.0") (options "") (descr ""))
+  (lib (name "kb1lqc_AgentEDA-Parts_components_Panasonic_ERJ-3EKF@0.9.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Panasonic/ERJ-3EKF/0.9.0") (options "") (descr ""))
+  (lib (name "kb1lqc_AgentEDA-Parts_components_TexasInstruments_INA229AIDGS@0.8.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/INA229AIDGS/0.8.0") (options "") (descr ""))
+  (lib (name "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.9.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512/0.9.0") (options "") (descr ""))
 )

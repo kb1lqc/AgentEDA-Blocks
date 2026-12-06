@@ -6,8 +6,8 @@ Computed, never typed. A board is never higher than its lowest block, and it sta
 
 | Block | Pinned tag | Label at the pinned tag | Label on main |
 |---|---|---|---|
-| INA229HighSideMonitor | blocks/INA229HighSideMonitor/v0.3.0 | none (release predates labels) | DRAFT · fp 3 UNCHECKED · 3 draft parts · 8 unstamped rows · 6 unstamped formulas |
-| TPS48000HighSideSwitch | blocks/TPS48000HighSideSwitch/v0.3.0 | none (release predates labels) | DRAFT · fp 6 UNCHECKED · 6 draft parts · 96 unstamped rows · 26 unstamped formulas |
+| INA229HighSideMonitor | blocks/INA229HighSideMonitor/v0.3.0 | none (release predates labels) | DRAFT · fp 1 UNCHECKED · 1 draft parts · 6 unstamped formulas |
+| TPS48000HighSideSwitch | blocks/TPS48000HighSideSwitch/v0.3.0 | none (release predates labels) | DRAFT · fp 5 UNCHECKED · 5 draft parts · 96 unstamped rows · 26 unstamped formulas |
 
 Non-library parts:
 - J_GND1, J_GND2, J_GND3, J_GND4, J_GND_IN, J_HOST, J_OUT1, J_OUT2, J_OUT3, J_OUT4, J_VIN (@stdlib/generics/PinHeader.zen)

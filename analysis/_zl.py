@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PARTS_VERSION = "v0.13.0"
+PARTS_VERSION = "v0.14.0"
 ZL = Path(os.environ.get("AGENTEDA_PARTS", Path(__file__).resolve().parent.parent.parent / "AgentEDA-Parts")).resolve()
 
 if not (ZL / "lib" / "__init__.py").exists():

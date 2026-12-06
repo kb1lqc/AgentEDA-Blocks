@@ -1,7 +1,7 @@
 (kicad_sch
 	(version 20260306)
 	(generator "diode")
-	(generator_version "0.4.110")
+	(generator_version "0.4.105")
 	(uuid "513d9cc1-d27a-514d-a37c-2f1ca04dddfa")
 	(paper "USLedger")
 	(title_block
@@ -9,7 +9,7 @@
 		(date "2026-12-02")
 		(rev "A")
 		(company "Bryce Salmi Consulting")
-		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 16ca3c5: boards/FourStringSwitchMonitor")
+		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ c9db49a: boards/FourStringSwitchMonitor")
 		(comment 2 "Four switched, monitored strings from one VIN; 3.3 V and SPI from the host header")
 		(comment 3 "Author: Bryce Salmi")
 	)

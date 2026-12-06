@@ -1,7 +1,7 @@
 (kicad_sch
 	(version 20260306)
 	(generator "diode")
-	(generator_version "0.4.110")
+	(generator_version "0.4.105")
 	(uuid "38be02ec-e2fb-5315-87ff-e3d6c3206793")
 	(paper "USLedger")
 	(title_block
@@ -9,7 +9,7 @@
 		(date "2026-12-02")
 		(rev "A")
 		(company "Bryce Salmi Consulting")
-		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ 16ca3c5: boards/FourStringSwitchMonitor")
+		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ c9db49a: boards/FourStringSwitchMonitor")
 		(comment 2 "One switched, monitored string: switch, then monitor")
 		(comment 3 "Author: Bryce Salmi")
 	)
