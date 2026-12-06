@@ -1,5 +1,5 @@
 [dependencies]
-"github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM188" = "0.7.0"
-"github.com/kb1lqc/AgentEDA-Parts/components/Panasonic/ERJ-3EKF" = "0.8.0"
-"github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/INA229AIDGS" = "0.7.0"
-"github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512" = "0.8.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/Murata/GCM188" = "0.8.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/Panasonic/ERJ-3EKF" = "0.9.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/INA229AIDGS" = "0.8.0"
+"github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512" = "0.9.0"

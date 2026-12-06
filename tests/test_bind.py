@@ -469,7 +469,8 @@ class FullCircle(unittest.TestCase):
         text = (self.root / spec).read_text()
         m = re.search(r"checked by a person \(current human stamp\): \*\*(\d+) of (\d+)\*\*", text)
         self.assertIsNotNone(m)
-        self.edit(spec, m.group(0), m.group(0).replace(f"**{m.group(1)} of", f"**{m.group(2)} of"))
+        # +1, never "M of M": once every row is stamped that edit is a no-op
+        self.edit(spec, m.group(0), m.group(0).replace(f"**{m.group(1)} of", f"**{int(m.group(1)) + 1} of"))
         rc, out = self.bind()
         self.assertEqual(rc, 1, out)
         self.assertRegex(out, r"\[BIND-SPEC\] .*spec\.md : generated account is stale or was edited by hand")

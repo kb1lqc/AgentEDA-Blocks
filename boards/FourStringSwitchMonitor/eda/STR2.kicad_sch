@@ -1,7 +1,7 @@
 (kicad_sch
 	(version 20260306)
 	(generator "diode")
-	(generator_version "0.4.110")
+	(generator_version "0.4.105")
 	(uuid "8fc6e111-ca2d-5af7-8228-5fc56fd50344")
 	(paper "USLedger")
 	(title_block
