@@ -1,8 +1,14 @@
 name: release
-# Manual block release from main: full gate, then `pcb publish --check`, then exactly the block tags it prints
-# (blocks/<Block>/vX.Y.Z, annotated, as printed). The root package wave is never tagged here (issue #9).
-# Dry run by default: the plan appears in the run summary and nothing is pushed.
+# Block tags on main (AgentEDA docs/workspace.md rule 11, T1 step 5c): full gate, then `pcb publish --check`, then
+# exactly the block tags it prints (blocks/<Block>/vX.Y.Z, annotated, as printed). The root package wave is never
+# tagged here (issue #9).
+# - push to main that changes blocks/**: tags pushed (a person's merge). Formula stamp merges change only stamps/,
+#   which is in no package, so they create no tag.
+# - workflow_dispatch (/agenteda:release blocks): a dry run by default; the plan appears in the run summary.
 on:
+  push:
+    branches: [main]
+    paths: ["blocks/**"]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -58,7 +64,7 @@ jobs:
       - name: Tag
         working-directory: AgentEDA-Blocks
         env:
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'push' && 'false' || inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
