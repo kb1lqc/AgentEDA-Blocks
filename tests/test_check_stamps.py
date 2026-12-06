@@ -54,6 +54,41 @@ class CheckStamps(unittest.TestCase):
         self.stamp("docs/other.toml", "alice")
         self.assertEqual(self.check("bob"), ([], 0))
 
+    def stamp_file(self, path, text=None):
+        p = self.root / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text or '[stamp."eq.x.y"]\nhash = "0123456789ab"\ndate = "2026-12-01"\n')
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-qm", "stamp file")
+
+    def stamp_msgs(self, author, base="main~1"):
+        return cs.stamp_findings(str(self.root), base, "HEAD", author)
+
+    def test_stamp_files_must_be_the_authors_own(self):
+        self.stamp_file("stamps/equations/alice.toml")
+        self.assertEqual(self.stamp_msgs("Alice"), [])
+        msgs = self.stamp_msgs("bob")
+        self.assertEqual(len(msgs), 1)
+        self.assertIn("names alice, but the PR author is bob", msgs[0])
+
+    def test_stamp_file_in_the_wrong_place(self):
+        self.stamp_file("stamps/alice.toml")
+        self.assertIn("lives at stamps/blocks/<Block>/<login>.toml", self.stamp_msgs("alice")[0])
+
+    def test_deleted_stamp_file_is_a_finding(self):
+        self.stamp_file("stamps/blocks/B/alice.toml")
+        base = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], check=True, capture_output=True,
+                              text=True).stdout.strip()
+        git(self.root, "rm", "-q", "stamps/blocks/B/alice.toml")
+        git(self.root, "commit", "-qm", "delete")
+        self.assertTrue(any("deleted" in m for m in self.stamp_msgs("alice", base=base)))
+
+    def test_stamp_file_with_an_error_is_a_finding(self):
+        self.stamp_file("stamps/blocks/B/alice.toml", '[stamp."B.total"]\nhash = "short"\ndate = "2026-12-01"\n')
+        msgs = self.stamp_msgs("alice")
+        self.assertEqual(len(msgs), 1)
+        self.assertIn("needs exactly hash (12 hex) and date", msgs[0])
+
 
 if __name__ == "__main__":
     unittest.main()

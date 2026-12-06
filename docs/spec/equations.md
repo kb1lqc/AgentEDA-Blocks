@@ -47,7 +47,7 @@ Non-trivial numeric literals (anything but small integers and 0.5) are listed on
 - `constants`: optional `name = { value, unit, basis }` for fixed named constants inside the function.
 - `unit_scale`: optional list of the numeric literals in the function that are unit conversions (1e3, 1e-6, 100); they need no `constants` entry. Valid after the next library release (the library reader and `lint` know it).
 - `reuse_search`: required on a new record: the terms searched and the ids considered (`"none found"` allowed with the
-  terms). `note`: display only (⚠ when it says "estimate", "assumed", "read as"). `verified`: written only by `stamp`.
+  terms). `note`: display only (⚠ when it says "estimate", "assumed", "read as"). No `verified` key: a stamp lives in the stamp files (below).
 The docstring stays prose for humans and does not restate the record's numbers.
 
 ## Hash, stamp, state
@@ -55,10 +55,21 @@ Hash: SHA-256 of `json.dumps(record without verified, sort_keys=True, separators
 the dedented function without its docstring (comments, formatting and docstring edits do not stale it). `ast.dump` differs between Python versions, so hashes and stamps are valid only on the pinned minor version (3.12, the CI version); on another version states read UNKNOWN and `stamp` refuses. When the function calls private helpers (names starting `_`, transitively, same module) the hash is SHA-256 of the hash above
 (hex), then for each helper in name order a `\n`, the helper's name, a `\n` and the `ast.dump` of its dedented body without
 its docstring (rule of the library once its release sets `HASH_INCLUDES_PRIVATE = True`: the library hash already includes the helpers and this tool adds nothing; with an older library this tool computes the extension itself; the hash of an equation without helpers is the same either way). Other callees are not hashed; the page lists `calls` with
-their states. Stamp: `verified = "human:<github-login> <YYYY-MM-DD> equation-review <id> hash <hash[:12]>"`, written by
-`python3 tools/equations.py stamp <id> ...`, run by the person, refused when `CLAUDECODE` is set, when the state is
-`FIX_FIRST` or already `HUMAN_VERIFIED` (NEW, STALE and MACHINE_ONLY may be stamped). CI: a new or changed human stamp names the PR author; component PRs carry no stamps, the
-check is its own review PR (library rule). States: `HUMAN_VERIFIED` · `STALE` · `NEW` · `MACHINE_ONLY` · `FIX_FIRST`.
+their states. Stamp (docs/workspace.md rule 3): one file per person, `stamps/blocks/<Block>/<login>.toml` for a block's equations
+(ids `<Block>.<fn>`) and `stamps/equations/<login>.toml` for topic equations (ids `eq.<topic>.<fn>`). Each holds
+`[stamp."<id>"]` with `hash` (`eq.hash[:12]`) and `date`, and `[revoke."<id>"]` with `target = "<login> <hash12>"` and a
+`reason` (a revoke without one revokes nothing). Any one current, unrevoked stamp counts; anyone may revoke. A stamp
+made in Claude Code has the comment `# stamped via Claude Code, approved by the person at its permission prompt` on
+the line above its header. `python3 tools/equations.py stamp <id> ...` writes the person's own file only, run by the
+person; refused when `CLAUDECODE` is set (unless `--approved-in-claude-code`), when the state is `FIX_FIRST` or already
+`HUMAN_VERIFIED` (NEW, STALE and MACHINE_ONLY may be stamped). `check` fails on a `verified` left in a records file
+and on any ERROR in the stamp files; `python3 tools/migrate_eq_stamps.py` moved the old inline values (once). A stamp PR
+changes stamp files only, so committed reports stay fresh (rule 8): each report records `formula_stamps_at`, the last
+commit of `stamps/` it was made with (`+dirty` or `unknown` is a REP-STALE finding), and `check_reports` regenerates it
+from those stamps. CI's `tools/check_stamps.py` ("human equation stamps name the PR author") also checks each stamp file a PR
+changes: it is the author's own, never deleted, and parses with no ERROR. `tools/automerge.py` (workflow `automerge`)
+merges a PR only when it changes the author's own stamp files and nothing else, removes or changes no entry, and every
+added hash equals the equation's hash at head. States: `HUMAN_VERIFIED` · `STALE` · `NEW` · `MACHINE_ONLY` · `FIX_FIRST`.
 This repo's page lists library equations with the library's state and no tick box (stamp them in the library repo).
 
 ## Use sites (automated)

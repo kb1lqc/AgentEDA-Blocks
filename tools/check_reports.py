@@ -21,17 +21,22 @@ Rules (ids for tools/known_findings.toml):
   REP-VALUES      values.json missing, not valid JSON, or empty
   REP-CASES       benches/<Block>/docs/design-analysis/equation-cases.json (written by analysis/_eq.py) differs from a fresh
                   run, or the run writes one that is not committed. A block that records no cases has none: allowed.
+  REP-STALE       also when values.json's formula_stamps_at is not a commit (+dirty, unknown, missing): the report was made
+                  with stamps that are not in git. Otherwise the fresh run reads the stamps at that commit (git archive),
+                  so a stamp-only commit leaves the committed reports byte-identical (docs/workspace.md rule 8).
 Not checked (abstained): required report sections. docs/spec/analysis-report.md lists nine content topics without fixed
 heading text, and the two committed reports number and word their headings differently; any heading test would be a guess.
 """
 
 import argparse
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
 
@@ -80,6 +85,31 @@ def _masked(path):
     return RESULTS_DATE.sub(b"- Results date: <masked>.", path.read_bytes())
 
 
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def stamps_source(root, docs):
+    """The formula_stamps_at the committed values.json records (a string), or None when absent or unreadable."""
+    try:
+        value = json.loads((root / docs / "design-analysis" / "values.json").read_text()).get("formula_stamps_at")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, str) else None
+
+
+def use_stamps(root, sha, tmp):
+    """Replace the temp copy's stamps/ with the stamp files at commit sha (git archive): the stamps the report was made
+    with (docs/workspace.md rule 8). Raises OSError when git cannot read them."""
+    dest = Path(tmp) / "stamps"
+    shutil.rmtree(dest, ignore_errors=True)
+    r = subprocess.run(["git", "-C", str(root), "archive", sha, "stamps/"], capture_output=True)
+    if r.returncode:
+        raise OSError(r.stderr.decode(errors="replace").strip() or f"git archive {sha} failed")
+    if r.stdout:
+        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
+            tf.extractall(tmp, filter="data")
+
+
 def run(root, zl, python=sys.executable):
     root = Path(root)
     names = benches(root)
@@ -96,9 +126,22 @@ def run(root, zl, python=sys.executable):
             if not script.is_file():
                 findings.append(Finding("REP-GENERATE", f"blocks/{name}/analysis.py", "", "analysis.py missing"))
                 continue
+            sha = stamps_source(root, docs)
+            if not sha or not FULL_SHA.fullmatch(sha):
+                findings.append(Finding("REP-STALE", docs + "design-analysis/values.json", "",
+                                        f"formula stamps source is {sha or 'not recorded'}: commit the stamps (stamps/), "
+                                        f"then rerun python3 blocks/{name}/analysis.py"))
+                continue
+            try:
+                use_stamps(root, sha, tmp)
+            except OSError as e:
+                findings.append(Finding("REP-STALE", docs + "design-analysis/values.json", "",
+                                        f"cannot read the formula stamps at {sha}: {e}"))
+                continue
             for rel in compared(root, name) + (CASES,):  # remove any committed copy so a script that writes nothing cannot pass
                 (Path(tmp) / docs / rel).unlink(missing_ok=True)
-            r = subprocess.run([python, str(script)], cwd=tmp, env=env, capture_output=True, text=True)
+            r = subprocess.run([python, str(script)], cwd=tmp, env=dict(env, AGENTEDA_EQ_STAMPS_AT=sha),
+                               capture_output=True, text=True)
             if r.returncode:
                 findings.append(Finding("REP-GENERATE", f"blocks/{name}/analysis.py", "",
                                         f"exit {r.returncode}: {(r.stderr or r.stdout).strip().splitlines()[-1:]}"))
