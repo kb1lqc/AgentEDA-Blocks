@@ -507,5 +507,6 @@
     "c1_dump_energy_uj": "10.38 uJ: 0.5 x C1 max x v_c1_max_v^2 (not a DS equation)",
     "c1_dump_tau_ns": "72 ns: R2 max x C1 max (not a DS equation)",
     "c1_dump_peak_w": "294 W: v_c1_max_v^2 / R2 min, single pulse (R2 pulse rating NOT BOUNDED)"
-  }
+  },
+  "formula_stamps_at": "2a49f4d530fb8a231c43bf5398fa3daee4ca293e"
 }

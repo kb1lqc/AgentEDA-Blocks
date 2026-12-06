@@ -68,5 +68,6 @@
     "cal_ref_pct": "+/-0.1 % of reading (design input)",
     "top_contrib_fs_cal": "Shunt TCR vs cal element T, Cal reference, INA229 gain drift",
     "top_contrib_fs_uncal": "Solder-heat shift, Shunt tolerance, Shunt TCR, element T"
-  }
+  },
+  "formula_stamps_at": "2a49f4d530fb8a231c43bf5398fa3daee4ca293e"
 }
