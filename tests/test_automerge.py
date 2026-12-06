@@ -117,6 +117,31 @@ class StampOnly(Automerge):
     def test_no_changes_is_manual(self):
         self.assertVerdict(self.verdict({}), "manual", False, "no changes")
 
+    def test_mode_change_is_manual(self):
+        (self.root / ALICE_EQ).chmod(0o755)
+        self.assertVerdict(self.verdict({}), "manual", False, "mode 100755")
+
+    def test_head_code_is_never_run(self):
+        """Repo runs the records' code: it must come from the merge base. A PR head whose equations.py would run is
+        refused as a non-stamp file before any code runs; here the stamp-only head is hashed on the base tree."""
+        calls = []
+        real = A.eqt.Repo
+
+        def spy(root, *a, **k):
+            calls.append(Path(root))
+            return real(root, *a, **k)
+        with mock.patch.object(A.eqt, "Repo", spy):
+            self.assertVerdict(self.verdict({ALICE_B: stamp(TOTAL, self.h[TOTAL])}), "stamp-only", True)
+            self.assertVerdict(self.verdict({"blocks/B/equations.py": te.BLOCK_PY + "\nimport os\n"}), "manual", False,
+                               "not a stamp file")
+        self.assertEqual(len(calls), 1)  # only the stamp-only verdict built a Repo
+
+    def test_wrong_folder_stamp_does_not_count(self):
+        import eqstamps
+        (self.root / "stamps/blocks/C").mkdir(parents=True)
+        (self.root / "stamps/blocks/C/alice.toml").write_text(stamp(TOTAL, self.h[TOTAL]), encoding="utf-8")
+        self.assertNotIn(TOTAL, eqstamps.read(self.root)[0])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -80,7 +80,7 @@ def read(root):
         if doc is None or not LOGIN_RE.fullmatch(f.stem):
             continue
         for key, e in _table(doc, "stamp").items():
-            if _good_stamp(e):
+            if _good_stamp(e) and _home_ok(key, f):  # a stamp filed in the wrong folder never counts
                 stamps.setdefault(key, []).append((f.stem, e["date"], e["hash"]))
         for key, e in _table(doc, "revoke").items():
             m = _good_revoke(e)

@@ -78,10 +78,10 @@ def toml_at(text):
 
 
 def changes(root, mb, head):
-    """[(status letter, path)] between the merge base and head, renames as delete plus add."""
-    out = git(root, "diff", "--name-status", "--no-renames", "--no-textconv", "--no-ext-diff", "-z", mb, head)
+    """[(status letter, path, new mode)] between the merge base and head, renames as delete plus add (`--raw`)."""
+    out = git(root, "diff", "--raw", "--no-renames", "--no-textconv", "--no-ext-diff", "-z", mb, head)
     f = [x for x in out.split("\0") if x]
-    return [(f[i][0], f[i + 1]) for i in range(0, len(f), 2)]
+    return [(f[i].split()[4][0], f[i + 1], f[i].split()[1]) for i in range(0, len(f), 2)]
 
 
 def stamp_problems(root, mb, head, path, hashes, tree):
@@ -108,10 +108,16 @@ def stamp_problems(root, mb, head, path, hashes, tree):
 
 
 def head_reasons(root, mb, head, paths):
-    """Reasons from the head's equations and stamp files: one checkout of head, hashed by tools/equations.py Repo."""
+    """Reasons from the equations and the head's stamp files. Repo runs the records' code (cases, worked cards), so the
+    tree is the MERGE BASE (code already on main), never the PR head, with only the head's stamp files laid over it;
+    classify() has already refused a PR that changes anything else, so the equations are the same as at head."""
     with tempfile.TemporaryDirectory(prefix="automerge-") as t:
-        with tarfile.open(fileobj=io.BytesIO(git(root, "archive", head, binary=True)), mode="r:") as tar:
+        with tarfile.open(fileobj=io.BytesIO(git(root, "archive", mb, binary=True)), mode="r:") as tar:
             tar.extractall(t, filter="data")
+        for path in paths:
+            dest = Path(t) / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(show(root, head, path))
         try:
             hashes = {e.id: e.hash for e in eqt.Repo(t, eqt.default_zl(root)).own}
         except Exception as e:  # a head that does not load is a reason to wait for a person, not a crash
@@ -130,14 +136,16 @@ def classify(root, main, head, author):
         v["reasons"].append("no changes")
         return v
     stamp = []
-    for st, path in ch:
+    for st, path, mode in ch:
         m = STAMP_FILE.match(path)
         if not m:
             v["reasons"].append(f"{path}: not a stamp file (a stamp PR changes stamp files only)")
         elif m[1].casefold() != author.casefold():
             v["reasons"].append(f"{path}: not the author's ({author}) own file")
-        elif st == "D":
-            v["reasons"].append(f"{path}: deleted")
+        elif st not in ("A", "M"):
+            v["reasons"].append(f"{path}: {'deleted' if st == 'D' else 'type changed'} (only added or modified)")
+        elif mode != "100644":
+            v["reasons"].append(f"{path}: mode {mode} (a stamp file is a plain 100644 file)")
         else:
             stamp.append(path)
     if not v["reasons"]:
