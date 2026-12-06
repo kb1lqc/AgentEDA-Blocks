@@ -8,8 +8,9 @@ Usage (repo root; `--root R` and `--zl DIR` go before the command):
   python3 tools/equations.py page [<Block> ...] --out-dir DIR   review page DIR/<Block>.html + .md (writes only those)
   python3 tools/equations.py review [<Block>] [--dry-run] [--no-browser]   local page with tick boxes and one button: stamp branch, verify, PR (a PERSON runs it)
   python3 tools/equations.py stamp [--who LOGIN] [--approved-in-claude-code] <id | prefix:fn> ...   a PERSON writes
-                                                         `verified` (never an agent on its own; in Claude Code only through
-                                                         the exact command the person approves at the permission prompt)
+                                                         stamps/<Block or equations>/<login>.toml (never an agent on its own;
+                                                         in Claude Code only through the exact command the person approves
+                                                         at the permission prompt). Records files hold no `verified` value.
   python3 tools/equations.py inline [<Block>] [--update]  inline-arithmetic count vs blocks/<Block>/inline-baseline.toml; lists the first 20 lines
   python3 tools/equations.py new-block <Block>           scaffold blocks/<Block>/{equations.py,equations.toml,worked.toml,inline-baseline.toml}
   python3 tools/equations.py new <id> [--home topic:<name>|block:<Block>]   TODO record for a function already written (needs a library release)
@@ -43,6 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import eq_worked  # noqa: E402  (worked-calculation cards: docs/spec/equations.md, "Worked cards")
+import eqstamps  # noqa: E402  (formula stamps in per-login files: docs/spec/equations.md, "Stamps")
 
 SHOWN = 5
 MIN_NODES = 8        # a function body smaller than this many AST nodes is too small to call a copy
@@ -336,7 +338,8 @@ NEW_BLOCK_WORKED = (
     "# set = {{ arg = 0.0 }}  ;  expect = \"python expression over the inputs\"  ;  text = \"what a person can verify by hand\"\n")
 NEW_BLOCK_TOML = (
     "# Records of blocks/{block}/equations.py (docs/spec/equations.md). One [equation.<fn>] per public function; add each\n"
-    "# with `python3 tools/equations.py new {block}.<fn>`. `verified` is written only by `tools/equations.py stamp`, run by a person.\n"
+    "# with `python3 tools/equations.py new {block}.<fn>`. Stamps are not written here: `tools/equations.py stamp`, run by a\n"
+    "# person, writes stamps/blocks/{block}/<login>.toml (docs/spec/equations.md, \"Stamps\").\n"
     "# Design selections judged without a formula: [[not_equation]] with key and reason.\n")
 
 
@@ -423,6 +426,7 @@ class Repo:
             for eq in eqs:
                 self.home[eq.id] = (kind, name)
             self.own += eqs
+        eqstamps.apply(self.root, self.own, self.eqlib)  # every state comes from the stamp files
         if self.zl.is_dir():
             for d in self.eqlib.library_files(self.zl):
                 try:
@@ -740,7 +744,20 @@ class Repo:
     def failures(self):
         """Every finding as a printable line, in a stable order."""
         out = [f"{e.id}: {m}" for e in self.own for m in e.errors]
-        return out + [f"{f.subject}: {f.message}" for f in self.findings]
+        return out + [f"{f.subject}: {f.message}" for f in self.findings] + self.stamp_findings()
+
+    def stamp_findings(self):
+        """A `verified` still in a records file, and every ERROR of the stamp files (eqstamps.problems)."""
+        out = []
+        for kind, name, prefix, toml, py in self.own_modules():
+            data = eqstamps._load(toml) if toml.is_file() else None
+            for fn, rec in ((data or {}).get("equation") or {}).items():
+                if isinstance(rec, dict) and "verified" in rec:
+                    out.append(f"{toml.relative_to(self.root)}: [equation.{fn}] still has a verified value: move it "
+                               "(python3 tools/migrate_eq_stamps.py)")
+        known = {e.id for e in self.own}
+        out += [msg for level, msg in eqstamps.problems(self.root, known) if level == "ERROR"]
+        return out
 
     def counts(self):
         k = sum(e.state == "HUMAN_VERIFIED" for e in self.own)
@@ -1320,19 +1337,7 @@ def github_login():
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 
-MARK = "# stamped via Claude Code, approved by the person at its permission prompt"  # the library's row-stamp text
-
-
-def mark_stamp(toml_path, line):
-    """Append MARK to the `verified = "<line>"` line just written (the value, and so every parser of it, is unchanged)."""
-    toml_path = Path(toml_path)
-    target = f'verified = "{line}"'
-    lines = toml_path.read_text(encoding="utf-8").split("\n")
-    hits = [i for i, x in enumerate(lines) if x.strip() == target]
-    if len(hits) != 1:
-        raise SystemExit(f"FAIL {toml_path.name}: could not mark the stamp {line!r}")
-    lines[hits[0]] = lines[hits[0]].rstrip() + "  " + MARK
-    toml_path.write_text("\n".join(lines), encoding="utf-8")
+MARK = eqstamps.MARK  # the comment line above a stamp made in Claude Code (the library's row-stamp text)
 
 
 def cmd_stamp(a):
@@ -1375,10 +1380,12 @@ def cmd_stamp(a):
             print("  " + p)
         return 1
     for eq in chosen:
-        line = repo.eqlib.stamp_line(eq, who, day)
-        repo.eqlib.write_stamp(eq.toml, eq.fn, line)
-        if via:
-            mark_stamp(eq.toml, line)
+        kind, name = repo.home[eq.id]
+        try:
+            eqstamps.write(repo.root, eq, name if kind == "block" else None, who, day, mark=via)
+        except ValueError as e:
+            print(f"refused: {e}")
+            return 1
     print(f"stamped {len(chosen)}" + (" (approved in Claude Code)" if via else "") + ": " + ", ".join(e.id for e in chosen))
     return 0
 

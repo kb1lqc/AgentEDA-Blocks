@@ -1,0 +1,81 @@
+name: automerge
+# CI's own merge path (docs/workspace.md rules 5 and 9; docs/spec/equations.md, "Stamps"). After `verify` passes on a
+# PR it runs main's tools/automerge.py (never the PR's) on the PR head: a stamp-only PR (the author's own stamp files,
+# append-only, hashes matching the equations at head) merges; every other PR waits for a person. Same-repo, non-draft,
+# open PRs only; an open "changes requested" review blocks it; the merge is pinned to the head SHA that passed.
+# After a merge it starts verify on main by workflow_dispatch, the one event a workflow-token action may start; no App
+# or PAT secret is needed.
+on:
+  workflow_run:
+    workflows: [verify]
+    types: [completed]
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  actions: write  # starts verify on main after a merge (a token merge starts no push workflow)
+concurrency:
+  group: automerge-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: AgentEDA-Blocks
+          ref: main
+          fetch-depth: 0
+      - name: Library release pinned by analysis/_zl.py
+        id: zl
+        working-directory: AgentEDA-Blocks
+        run: echo "ref=$(sed -n 's/^PARTS_VERSION = "\(.*\)"/\1/p' analysis/_zl.py)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: kb1lqc/AgentEDA-Parts
+          ref: ${{ steps.zl.outputs.ref }}
+          path: AgentEDA-Parts
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verdict and merge (tools/automerge.py)
+        working-directory: AgentEDA-Blocks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.state == "open")][0].number // empty')
+          [ -n "$pr" ] || { echo "no open PR for $SHA"; exit 0; }
+          gh pr view "$pr" --repo "$REPO" --json author,headRefOid,isDraft,isCrossRepository > "$RUNNER_TEMP/pr.json"
+          author=$(jq -r .author.login "$RUNNER_TEMP/pr.json")
+          if [ "$(jq -r .headRefOid "$RUNNER_TEMP/pr.json")" != "$SHA" ] || [ "$(jq -r .isDraft "$RUNNER_TEMP/pr.json")" = true ] \
+             || [ "$(jq -r .isCrossRepository "$RUNNER_TEMP/pr.json")" = true ]; then
+            echo "PR #$pr: head moved, draft, or from a fork; nothing to do"; exit 0
+          fi
+          verify=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=verify" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions")][0].conclusion // empty')
+          [ "$verify" = success ] || { echo "PR #$pr: verify is '${verify:-missing}' on $SHA"; exit 0; }
+          gh api --paginate "repos/$REPO/pulls/$pr/reviews" > "$RUNNER_TEMP/reviews.json"
+          blocked=$(jq -rs 'add // [] | map(select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))
+            | group_by(.user.login) | map(select(last.state == "CHANGES_REQUESTED") | last.user.login) | join(",")' "$RUNNER_TEMP/reviews.json")
+          git fetch -q origin "$SHA"
+          python3 tools/automerge.py --main origin/main --head "$SHA" --author "$author" | tee "$RUNNER_TEMP/verdict.json"
+          {
+            echo "### automerge: PR #$pr"
+            echo '```json'; cat "$RUNNER_TEMP/verdict.json"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$blocked" ]; then
+            echo "PR #$pr: changes requested by $blocked; a person merges"
+          elif [ "$(jq -r .merge "$RUNNER_TEMP/verdict.json")" = true ]; then
+            gh pr merge "$pr" --repo "$REPO" --merge --match-head-commit "$SHA"
+            gh workflow run verify.yml --repo "$REPO" --ref main
+          fi

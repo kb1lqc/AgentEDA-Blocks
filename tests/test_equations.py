@@ -7,6 +7,7 @@ import inspect
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE / "tools"))
 sys.path.insert(0, str(HERE))
 import check_reports as cr  # noqa: E402
+import eqstamps  # noqa: E402
 import importlib.util  # noqa: E402
 
 # Load the CLI by path under a unique name: `import equations` is ambiguous with the topic package equations/ when
@@ -104,7 +106,8 @@ class Fixture(unittest.TestCase):
 
     def stamp(self, id_):
         e = self.eq(id_)
-        LIB.write_stamp(e.toml, e.fn, LIB.stamp_line(e, "tester", "2026-11-28"))
+        kind, name = self.repo().home[e.id]
+        eqstamps.write(self.root, e, name if kind == "block" else None, "tester", "2026-11-28")
 
     def edit(self, rel, old, new):
         p = self.root / rel
@@ -678,8 +681,9 @@ class Stamp(Fixture):
         self.assertEqual(rc, 0, out)
         self.assertIn("approved in Claude Code", out)
         self.assertEqual(self.eq("eq.divider.ratio").state, "HUMAN_VERIFIED")
-        line = next(x for x in (self.root / "equations/divider.toml").read_text().split("\n") if x.startswith("verified"))
-        self.assertTrue(line.endswith(eqt.MARK), line)
+        self.assertNotIn("verified", (self.root / "equations/divider.toml").read_text())
+        text = (self.root / "stamps/equations/tester.toml").read_text()
+        self.assertIn(f'{eqt.MARK}\n[stamp."eq.divider.ratio"]', text)
 
     @unittest.skipUnless(PINNED, "stamping needs Python 3.12")
     def test_flag_outside_claude_code_adds_no_mark(self):
@@ -688,7 +692,7 @@ class Stamp(Fixture):
         with mock.patch.dict(os.environ, env, clear=True):
             rc, out = quiet(argv + ["eq.divider:ratio"])
         self.assertEqual(rc, 0, out)
-        self.assertNotIn(eqt.MARK, (self.root / "equations/divider.toml").read_text())
+        self.assertNotIn(eqt.MARK, (self.root / "stamps/equations/tester.toml").read_text())
 
 
 class Cases(unittest.TestCase):
@@ -709,13 +713,13 @@ class Cases(unittest.TestCase):
         _eq.reset()
 
 
-ANALYSIS = '''import json
+ANALYSIS = '''import json, os
 from pathlib import Path
 root = Path(__file__).resolve().parent.parent.parent
 d = root / "benches" / "B" / "docs"
 (d / "design-analysis").mkdir(parents=True, exist_ok=True)
 (d / "design-analysis.md").write_text("# report\\n")
-(d / "design-analysis" / "values.json").write_text(json.dumps({"a": 1}))
+(d / "design-analysis" / "values.json").write_text(json.dumps({"a": 1, "formula_stamps_at": os.environ["AGENTEDA_EQ_STAMPS_AT"]}))
 (d / "design-analysis" / "library-inputs.json").write_text("[]\\n")
 (d / "design-analysis" / "equation-cases.json").write_text('{"cases": []}\\n')
 '''
@@ -726,10 +730,17 @@ class RepCases(unittest.TestCase):
         self._t = tempfile.TemporaryDirectory()
         self.root = Path(self._t.name) / "repo"
         r = self.root
+        r.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q"], cwd=r, check=True)  # the report's stamp source is a commit of stamps/
+        write(r / "stamps/equations/tester.toml", '[stamp."eq.x.y"]\nhash = "0123456789ab"\ndate = "2026-12-01"\n')
+        subprocess.run(["git", "add", "stamps"], cwd=r, check=True)
+        subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "s"],
+                       cwd=r, check=True, capture_output=True)
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=r, check=True, capture_output=True, text=True).stdout.strip()
         write(r / "benches/B/bench.zen", "")
         write(r / "blocks/B/analysis.py", ANALYSIS)
         write(r / "benches/B/docs/design-analysis.md", "# report\n")
-        write(r / "benches/B/docs/design-analysis/values.json", '{"a": 1}')
+        write(r / "benches/B/docs/design-analysis/values.json", json.dumps({"a": 1, "formula_stamps_at": sha}))
         write(r / "benches/B/docs/design-analysis/library-inputs.json", "[]\n")
         self.cases = r / "benches/B/docs/design-analysis/equation-cases.json"
 

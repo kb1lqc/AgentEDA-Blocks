@@ -12,6 +12,7 @@ it called (_eq.cases()) that lack a current human stamp counted as unstamped for
 its lowest input. Labels are not failures; the verdict column stays PASS or FAIL.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -36,8 +37,16 @@ def formula_states():
         _eq._CASES[:] = cases
 
 
+def stamps_at():
+    """The formula stamp source (tools/eqstamps.py source_sha): the commit of stamps/, +dirty kept, or unknown."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import eqstamps
+    return eqstamps.source_sha(ROOT)
+
+
 def compute(extra_draft=()):
-    """The composite label dict (lib.label.composite) plus "formulas": [(id, state)] of the equations this run called."""
+    """The composite label dict (lib.label.composite) plus "formulas": [(id, state)] of the equations this run called,
+    and "formula_stamps_at": the stamp source (stamps_at())."""
     from lib import label as L
     from lib import read_rows
     states = formula_states()
@@ -46,8 +55,15 @@ def compute(extra_draft=()):
     unstamped = [i for i, s in formulas if s != "HUMAN_VERIFIED"]
     lab = L.composite(read_rows(), extra_draft=extra_draft, unstamped_formulas=len(unstamped))
     lab["formulas"] = formulas
+    lab["formula_stamps_at"] = stamps_at()
     lab["line"] = L.line(lab)
     return lab
+
+
+def _short(value):
+    """A stamp source for a report line: the first 12 hex of a commit, +dirty and unknown kept."""
+    base, plus, rest = value.partition("+")
+    return base[:12] + plus + rest
 
 
 def header_line(lab):
@@ -71,6 +87,7 @@ def section(lab):
     if lab["formulas"]:
         k = sum(s == "HUMAN_VERIFIED" for _, s in lab["formulas"])
         out += [f"Equation records called: {len(lab['formulas'])}; human-stamped: {k}.", ""]
+    out += [f"Formula stamps: AgentEDA-Blocks stamps/ at {_short(lab['formula_stamps_at'])}.", ""]
     return out
 
 
@@ -95,4 +112,17 @@ def finalize(md_path, extra_draft=()):
     new = "\n".join(body + section(lab)) + "\n"
     if new != text:
         write_report(md, new)
+    _record_stamps(md, lab["formula_stamps_at"])
     return lab["line"]
+
+
+def _record_stamps(md, value):
+    """The "formula_stamps_at" key of the run's values.json (design-analysis/ beside the report). finalize runs after the
+    analysis wrote it, so the key is added here: the analyses keep their own values dict as it is."""
+    vj = Path(md).parent / "design-analysis" / "values.json"
+    if not vj.is_file():
+        return
+    data = json.loads(vj.read_text(encoding="utf-8"))
+    if data.get("formula_stamps_at") != value:
+        data["formula_stamps_at"] = value
+        vj.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
