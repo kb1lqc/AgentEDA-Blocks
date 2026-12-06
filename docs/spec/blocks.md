@@ -61,11 +61,11 @@ Power paths through a block are nets, not rail symbols. Rails that only feed par
 - A logic rail that only feeds pull-ups or bias (`V3V3` on a switch block) enters at the lower left: a short wire left, the power symbol pointing up at its left end, no text over the sheet symbol. A rail that powers an IC in the block stays on the top edge.
 
 ## Versioning
-- Release with tag `blocks/<Block>/vX.Y.Z`. On the merged main, after the bench gates pass, `pcb publish --check` must
-  exit 0 and prints each package's tag and message. Without CI `pcb publish` cannot run (AgentEDA-Parts
-  `docs/spec/pcb-toolchain.md` "Publishing"): create exactly the tag it printed,
-  `git tag -a blocks/<Block>/vX.Y.Z -m "github.com/<owner>/<repo>/blocks/<Block> vX.Y.Z"`, push it, and prove it
-  resolves with `pcb add <url>/blocks/<Block>@X.Y.Z` in a throwaway board.
+- Release with tag `blocks/<Block>/vX.Y.Z`. Tags are automatic (AgentEDA `docs/workspace.md` rule 11):
+  `.github/workflows/release.yml` runs on every push to `main` that changes `blocks/**`, runs the full gate, and creates
+  exactly the tags `pcb publish --check` prints (annotated, name and message as printed). Formula stamps live in
+  `stamps/`, outside every package, so a stamp merge creates no tag. By hand, `/agenteda:release blocks` starts the same
+  workflow as a dry run. Never create a block tag with git.
 - The pre-flight builds each block on its own, with no parent and unset configs. Each block therefore has
   `reference.zen` (`REFERENCE`, the bench's instance values with their basis; the bench passes `**REFERENCE`, so the
   numbers live once) and, in `<Block>.zen`, `_ROOT = len(builtin.current_module_path()) == 0`: only when `_ROOT` the
