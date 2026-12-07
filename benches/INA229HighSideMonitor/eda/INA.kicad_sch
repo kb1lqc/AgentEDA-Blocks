@@ -2276,7 +2276,7 @@
 				)
 			)
 		)
-		(property "Footprint" "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.9.0:WSK2512"
+		(property "Footprint" "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.10.0:WSK2512"
 			(at 76.2 38.1 0)
 			(hide yes)
 			(show_name no)
