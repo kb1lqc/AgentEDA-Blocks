@@ -9,7 +9,7 @@
 		(date "2026-11-17")
 		(rev "A")
 		(company "Bryce Salmi Consulting")
-		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ c9db49a: blocks/INA229HighSideMonitor")
+		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ acb4994: blocks/INA229HighSideMonitor")
 		(comment 2 "Reference sheet: INA229 high-side monitor, on-block shunt, SPI, ALERT_N")
 		(comment 3 "Author: Bryce Salmi")
 	)
@@ -1877,6 +1877,28 @@
 		)
 		(uuid "fe1be0db-676a-56ac-9aaa-7c1928b954dd")
 	)
+	(global_label "ALERT_N2"
+		(shape bidirectional)
+		(at 110.49 99.06 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d837ae81-09f6-512b-af19-f0d43f1ac6dc")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 110.49 99.06 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
 	(hierarchical_label "SPI.CLK"
 		(shape bidirectional)
 		(at 123.19 119.38 0)
@@ -2008,17 +2030,6 @@
 			(justify right)
 		)
 		(uuid "cf9b8f9d-e159-5a97-bc2b-9106933a9167")
-	)
-	(hierarchical_label "ALERT_N"
-		(shape bidirectional)
-		(at 110.49 99.06 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "d837ae81-09f6-512b-af19-f0d43f1ac6dc")
 	)
 	(symbol
 		(lib_id "ERJ-3EKF")
@@ -2458,7 +2469,7 @@
 				)
 			)
 		)
-		(property "Footprint" "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.9.0:WSK2512"
+		(property "Footprint" "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.10.0:WSK2512"
 			(at 76.2 38.1 0)
 			(hide yes)
 			(show_name no)

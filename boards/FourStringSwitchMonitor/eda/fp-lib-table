@@ -7,6 +7,6 @@
   (lib (name "kb1lqc_AgentEDA-Parts_components_TexasInstruments_INA229AIDGS@0.8.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/INA229AIDGS/0.8.0") (options "") (descr ""))
   (lib (name "kb1lqc_AgentEDA-Parts_components_TexasInstruments_TPS48000QDGXQ1@0.9.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/TexasInstruments/TPS48000QDGXQ1/0.9.0") (options "") (descr ""))
   (lib (name "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512-LOW@0.8.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512-LOW/0.8.0") (options "") (descr ""))
-  (lib (name "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.9.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512/0.9.0") (options "") (descr ""))
+  (lib (name "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.10.0") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/cache/github.com/kb1lqc/AgentEDA-Parts/components/Vishay/WSK2512/0.10.0") (options "") (descr ""))
   (lib (name "stdlib_kicad-footprints_Connector_PinHeader_2.54mm") (type "KiCad") (uri "${KIPRJMOD}/../../../.pcb/stdlib/kicad-footprints/Connector_PinHeader_2.54mm.pretty") (options "") (descr ""))
 )
