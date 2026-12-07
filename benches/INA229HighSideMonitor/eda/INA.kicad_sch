@@ -9,7 +9,7 @@
 		(date "2026-11-17")
 		(rev "A")
 		(company "Bryce Salmi Consulting")
-		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ c9db49a: blocks/INA229HighSideMonitor")
+		(comment 1 "github.com/kb1lqc/AgentEDA-Blocks @ acb4994: blocks/INA229HighSideMonitor")
 		(comment 2 "Reference sheet: INA229 high-side monitor, on-block shunt, SPI, ALERT_N")
 		(comment 3 "Author: Bryce Salmi")
 	)
@@ -2276,7 +2276,7 @@
 				)
 			)
 		)
-		(property "Footprint" "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.9.0:WSK2512"
+		(property "Footprint" "kb1lqc_AgentEDA-Parts_components_Vishay_WSK2512@0.10.0:WSK2512"
 			(at 76.2 38.1 0)
 			(hide yes)
 			(show_name no)
